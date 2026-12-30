@@ -1,0 +1,58 @@
+<div class="admin-auth-container">
+  <div class="admin-card">
+    <div class="admin-header">
+      <div class="admin-icon">
+        <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2">
+          <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
+          <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+        </svg>
+      </div>
+      <h2>System Administration</h2>
+      <p>Authenticate with system administrator credentials</p>
+    </div>
+
+    <div *ngIf="errorMessage" class="alert alert-error">
+      {{ errorMessage }}
+    </div>
+
+    <form (ngSubmit)="onSubmit()" class="admin-form">
+      <div class="form-group">
+        <label for="admin-email">Admin Email</label>
+        <input
+          type="email"
+          id="admin-email"
+          name="email"
+          [(ngModel)]="email"
+          placeholder="admin@smartpaint.com"
+          required
+        />
+      </div>
+
+      <div class="form-group">
+        <label for="admin-pass">Admin Password</label>
+        <input
+          type="password"
+          id="admin-pass"
+          name="password"
+          [(ngModel)]="password"
+          placeholder="••••••••"
+          required
+        />
+      </div>
+
+      <button type="submit" class="btn-admin-submit" [disabled]="isLoading">
+        <span *ngIf="!isLoading">Verify & Enter Console &rarr;</span>
+        <span *ngIf="isLoading">Authenticating Root...</span>
+      </button>
+
+      <div class="demo-box">
+        <span class="demo-tag">Developer Quick-Fill</span>
+        <button type="button" class="btn-fill" (click)="fillDemoAdmin()">Use Default Admin Credentials</button>
+      </div>
+    </form>
+
+    <div class="admin-footer">
+      <a routerLink="/login">&larr; Return to Standard User Login</a>
+    </div>
+  </div>
+</div>

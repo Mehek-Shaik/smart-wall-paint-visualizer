@@ -1,0 +1,106 @@
+<div class="landing-page">
+  <!-- Hero Section -->
+  <section class="hero-section">
+    <div class="hero-container">
+      <div class="hero-copy">
+        <div class="brand-pill">
+          <span class="pill-dot"></span>
+          Interior Paint Visualization Platform
+        </div>
+        <h1 class="hero-title">Visualize Your Walls Before You Paint</h1>
+        <p class="hero-desc">
+          Say goodbye to paint swatch anxiety. Upload a photograph of any living room, bedroom, or interior space, tap any wall, and instantly preview authentic paint colors and designer wallpaper patterns in photorealistic finish.
+        </p>
+
+        <div class="hero-actions">
+          <a routerLink="/register" class="btn-primary">Start Visualizing Free</a>
+          <a routerLink="/login" class="btn-secondary">Sign In to Projects</a>
+        </div>
+
+        <div class="stats-row">
+          <div class="stat-item">
+            <span class="stat-value">100%</span>
+            <span class="stat-label">Accurate Hex & RGB</span>
+          </div>
+          <div class="stat-item">
+            <span class="stat-value">5+</span>
+            <span class="stat-label">Finish Options</span>
+          </div>
+          <div class="stat-item">
+            <span class="stat-value">Instant</span>
+            <span class="stat-label">HTML5 Canvas Preview</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="hero-visual">
+        <div class="interactive-preview-card">
+          <div class="preview-header">
+            <div class="room-tag">Live Canvas Interactive Preview</div>
+            <div class="current-color-badge" [style.backgroundColor]="selectedColorHex">
+              <span class="color-dot"></span>
+              {{ selectedColorName }} ({{ selectedFinish }})
+            </div>
+          </div>
+
+          <div class="room-canvas-mockup" [style.backgroundColor]="selectedColorHex">
+            <div class="room-overlay">
+              <img src="https://images.unsplash.com/photo-1600210492486-724fe5c67fb0?w=800&auto=format&fit=crop&q=80" alt="Room preview" class="room-base-img" />
+              <div class="wall-tint" [style.backgroundColor]="selectedColorHex"></div>
+            </div>
+          </div>
+
+          <div class="palette-bar">
+            <span class="palette-label">Try Swatches:</span>
+            <div class="swatches-row">
+              <button
+                *ngFor="let c of colors"
+                class="swatch-btn"
+                [class.active]="c.hex === selectedColorHex"
+                [style.backgroundColor]="c.hex"
+                [title]="c.name"
+                (click)="selectColor(c)"
+              ></button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Feature Grid -->
+  <section class="features-section">
+    <div class="section-container">
+      <div class="section-header">
+        <h2 class="section-title">Engineered for Interior Designers & Homeowners</h2>
+        <p class="section-subtitle">Real architectural paint visualization powered by MEAN Stack and HTML5 Canvas</p>
+      </div>
+
+      <div class="feature-cards-grid">
+        <div class="feature-card">
+          <div class="card-icon">01</div>
+          <h3>Upload Any Room Image</h3>
+          <p>Accepts high-resolution JPG, JPEG, and PNG room photos with automatic MIME and file-size validation up to 10MB.</p>
+        </div>
+
+        <div class="feature-card">
+          <div class="card-icon">02</div>
+          <h3>Polygon & Region Wall Canvas</h3>
+          <p>Define custom wall boundaries and instantly apply rich pigment emulsions with Matte, Eggshell, Satin, and Semi-Gloss finishes.</p>
+        </div>
+
+        <div class="feature-card">
+          <div class="card-icon">03</div>
+          <h3>Designer Patterns & Wallpaper</h3>
+          <p>Apply realistic geometric, floral, minimal lines, and industrial brick wallpapers with calibrated tiling and scale control.</p>
+        </div>
+
+        <div class="feature-card">
+          <div class="card-icon">04</div>
+          <h3>MongoDB Project Persistence</h3>
+          <p>Store your wall coordinate selections, applied paint palettes, and room configurations to revisit and modify anytime.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>

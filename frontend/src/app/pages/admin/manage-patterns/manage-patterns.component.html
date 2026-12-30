@@ -1,0 +1,72 @@
+<div class="manage-patterns-page">
+  <div class="page-container">
+    <div class="page-header">
+      <div>
+        <a routerLink="/admin/dashboard" class="back-link">&larr; Admin Overview</a>
+        <h1>Wallpaper & Pattern Management</h1>
+        <p>Manage wallpapers, tile repeats, and architectural textures</p>
+      </div>
+
+      <button class="btn-primary" (click)="showCreateModal = !showCreateModal">
+        {{ showCreateModal ? 'Close Form' : '+ Add Wallpaper Pattern' }}
+      </button>
+    </div>
+
+    <div *ngIf="message" class="alert alert-success">{{ message }}</div>
+    <div *ngIf="errorMessage" class="alert alert-error">{{ errorMessage }}</div>
+
+    <!-- Create Pattern Panel -->
+    <div class="create-panel" *ngIf="showCreateModal">
+      <h3>Add New Designer Wallpaper Pattern</h3>
+      <div class="create-form-grid">
+        <div class="form-group">
+          <label for="p-name">Pattern Name</label>
+          <input type="text" id="p-name" [(ngModel)]="newPatternName" placeholder="e.g. Art Deco Gold Lines" />
+        </div>
+
+        <div class="form-group">
+          <label for="p-url">Texture Image URL</label>
+          <input type="url" id="p-url" [(ngModel)]="newPatternImageUrl" placeholder="https://images.unsplash.com/..." />
+        </div>
+
+        <div class="form-group">
+          <label for="p-style">Style Category</label>
+          <select id="p-style" [(ngModel)]="newPatternStyle">
+            <option value="Geometric">Geometric</option>
+            <option value="Floral">Floral</option>
+            <option value="Minimal">Minimal Lines</option>
+            <option value="Abstract">Abstract</option>
+            <option value="Texture">Brick / Textured</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label for="p-scale">Tile Scale Factor</label>
+          <input type="number" id="p-scale" step="0.1" [(ngModel)]="newPatternScale" placeholder="1.0" />
+        </div>
+      </div>
+
+      <button class="btn-create-submit" (click)="createPattern()" [disabled]="isCreating">
+        <span *ngIf="!isCreating">Save Pattern to Visualizer</span>
+        <span *ngIf="isCreating">Saving Pattern...</span>
+      </button>
+    </div>
+
+    <!-- Patterns Grid -->
+    <div class="patterns-grid">
+      <div *ngFor="let p of patterns" class="pattern-card">
+        <div class="pattern-img-box">
+          <img [src]="p.imageUrl" [alt]="p.name" />
+          <span class="style-badge">{{ p.style }}</span>
+        </div>
+        <div class="pattern-body">
+          <h4>{{ p.name }}</h4>
+          <span class="scale-info">Repeat: {{ p.repeat }} &bull; Scale: {{ p.scale }}x</span>
+          <div class="card-action">
+            <button class="btn-delete" (click)="deletePattern(p)">Delete Pattern</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>

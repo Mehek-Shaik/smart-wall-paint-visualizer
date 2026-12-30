@@ -1,0 +1,6 @@
+{
+  "name": "Smart Wall Paint Visualizer",
+  "description": "Visualize Your Walls Before You Paint - A full-stack web application built with React, TypeScript, Express, MongoDB, and HTML5 Canvas for interior wall paint visualization, custom room image uploads, and color management.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

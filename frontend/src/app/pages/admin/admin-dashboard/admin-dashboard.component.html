@@ -1,0 +1,103 @@
+<div class="admin-dashboard-page">
+  <div class="page-container">
+    <div class="admin-header">
+      <div class="header-titles">
+        <div class="admin-tag">Administrative Control Console</div>
+        <h1>System Overview & Metrics</h1>
+        <p>Manage the visualizer platform catalogs, registered designers, and room assets.</p>
+      </div>
+    </div>
+
+    <!-- Stats Grid -->
+    <div class="stats-grid">
+      <div class="stat-card">
+        <div class="stat-top">
+          <span class="stat-title">Registered Users</span>
+          <span class="stat-icon users">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/>
+              <circle cx="9" cy="7" r="4"/>
+              <path d="M23 21v-2a4 4 0 0 0-3-3.87"/>
+              <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+            </svg>
+          </span>
+        </div>
+        <div class="stat-value">{{ stats.totalUsers }}</div>
+        <a routerLink="/admin/users" class="stat-link">Manage Users &rarr;</a>
+      </div>
+
+      <div class="stat-card">
+        <div class="stat-top">
+          <span class="stat-title">Paint Palette Colors</span>
+          <span class="stat-icon colors">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="12" cy="12" r="10"/>
+              <path d="M12 2a10 10 0 0 0 0 20z"/>
+            </svg>
+          </span>
+        </div>
+        <div class="stat-value">{{ stats.totalColors }}</div>
+        <a routerLink="/admin/colors" class="stat-link">Manage Color Catalog &rarr;</a>
+      </div>
+
+      <div class="stat-card">
+        <div class="stat-top">
+          <span class="stat-title">Wallpaper Patterns</span>
+          <span class="stat-icon patterns">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2">
+              <rect x="3" y="3" width="7" height="7"/>
+              <rect x="14" y="3" width="7" height="7"/>
+              <rect x="14" y="14" width="7" height="7"/>
+              <rect x="3" y="14" width="7" height="7"/>
+            </svg>
+          </span>
+        </div>
+        <div class="stat-value">{{ stats.totalPatterns }}</div>
+        <a routerLink="/admin/patterns" class="stat-link">Manage Patterns &rarr;</a>
+      </div>
+
+      <div class="stat-card">
+        <div class="stat-top">
+          <span class="stat-title">Visualizer Projects</span>
+          <span class="stat-icon projects">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>
+            </svg>
+          </span>
+        </div>
+        <div class="stat-value">{{ stats.totalProjects }}</div>
+        <a routerLink="/admin/projects" class="stat-link">Review All Projects &rarr;</a>
+      </div>
+    </div>
+
+    <!-- Management Modules Navigation -->
+    <div class="management-section">
+      <h2>Administration Modules</h2>
+      <div class="modules-grid">
+        <a routerLink="/admin/colors" class="module-card">
+          <div class="module-icon">🎨</div>
+          <h3>Color Catalog Management</h3>
+          <p>Add new architectural paint swatches, configure RGB/Hex values, categories, and finish options.</p>
+        </a>
+
+        <a routerLink="/admin/patterns" class="module-card">
+          <div class="module-icon">🧱</div>
+          <h3>Wallpaper & Pattern Management</h3>
+          <p>Add wallpaper assets, texture image URLs, and decorative styles to the visualizer studio.</p>
+        </a>
+
+        <a routerLink="/admin/users" class="module-card">
+          <div class="module-icon">👥</div>
+          <h3>User & Role Management</h3>
+          <p>Monitor user accounts, promote accounts to ADMIN, or remove inactive accounts.</p>
+        </a>
+
+        <a routerLink="/admin/projects" class="module-card">
+          <div class="module-icon">📁</div>
+          <h3>Global Project Moderation</h3>
+          <p>Inspect all room projects across designers, examine applied coordinates, and clean up test data.</p>
+        </a>
+      </div>
+    </div>
+  </div>
+</div>

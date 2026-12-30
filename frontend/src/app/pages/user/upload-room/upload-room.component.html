@@ -1,0 +1,90 @@
+<div class="upload-page">
+  <div class="page-container">
+    <div class="page-header">
+      <a routerLink="/dashboard" class="back-link">&larr; Back to Dashboard</a>
+      <h1>Upload Room Photograph</h1>
+      <p>Upload your own living room or bedroom photograph, or select from high-resolution interior templates.</p>
+    </div>
+
+    <div *ngIf="errorMessage" class="alert-error">
+      {{ errorMessage }}
+    </div>
+
+    <div class="upload-grid">
+      <!-- Upload Dropzone -->
+      <div class="upload-section">
+        <div
+          class="dropzone"
+          (drop)="onDrop($event)"
+          (dragover)="onDragOver($event)"
+          (click)="fileInput.click()"
+        >
+          <input
+            #fileInput
+            type="file"
+            accept=".jpg,.jpeg,.png,image/jpeg,image/png"
+            (change)="onFileSelected($event)"
+            style="display: none"
+          />
+
+          <div *ngIf="!previewUrl" class="dropzone-empty">
+            <div class="upload-icon">
+              <svg viewBox="0 0 24 24" width="40" height="40" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4m14-7l-5-5-5 5m5-5v12"/>
+              </svg>
+            </div>
+            <h3>Drag & Drop room image here</h3>
+            <p>or click to browse your files (JPG, JPEG, PNG up to 10MB)</p>
+          </div>
+
+          <div *ngIf="previewUrl" class="preview-container">
+            <img [src]="previewUrl" alt="Room preview" class="preview-img" />
+            <div class="preview-badge">Ready for Wall Visualization</div>
+          </div>
+        </div>
+
+        <!-- Project metadata form -->
+        <div class="project-form">
+          <div class="form-group">
+            <label for="project-name">Project Title</label>
+            <input
+              type="text"
+              id="project-name"
+              [(ngModel)]="projectName"
+              placeholder="e.g. Master Bedroom Accent Wall"
+            />
+          </div>
+
+          <button
+            class="btn-start-visualizing"
+            [disabled]="!previewUrl || isUploading"
+            (click)="createProject()"
+          >
+            <span *ngIf="!isUploading">Proceed to Wall Paint Visualizer &rarr;</span>
+            <span *ngIf="isUploading">Initializing Canvas...</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Preset Room Templates -->
+      <div class="presets-section">
+        <h3>Or choose a sample room:</h3>
+        <p class="presets-desc">Test paint pigments immediately with pre-calibrated architectural rooms.</p>
+
+        <div class="presets-grid">
+          <div
+            *ngFor="let room of presetRooms"
+            class="preset-card"
+            [class.selected]="previewUrl === room.url"
+            (click)="selectPreset(room)"
+          >
+            <div class="preset-img-wrapper">
+              <img [src]="room.url" [alt]="room.name" />
+            </div>
+            <span class="preset-name">{{ room.name }}</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>

@@ -1,0 +1,325 @@
+.dashboard-page {
+  padding: 2.5rem 1.5rem 4rem;
+}
+
+.page-container {
+  max-width: 1300px;
+  margin: 0 auto;
+}
+
+.dashboard-hero {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 1.5rem;
+  margin-bottom: 2rem;
+
+  .hero-text {
+    h1 {
+      font-size: 1.85rem;
+      font-weight: 700;
+      color: #0f172a;
+      margin: 0 0 0.4rem;
+    }
+    p {
+      color: #64748b;
+      font-size: 0.95rem;
+      margin: 0;
+    }
+  }
+
+  .quick-actions {
+    display: flex;
+    gap: 0.75rem;
+
+    a {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.65rem 1.25rem;
+      border-radius: 8px;
+      font-weight: 600;
+      font-size: 0.9rem;
+      text-decoration: none;
+      transition: all 0.15s ease;
+    }
+
+    .btn-primary-action {
+      background: #2563eb;
+      color: white;
+      box-shadow: 0 4px 12px rgba(37, 99, 235, 0.25);
+      &:hover {
+        background: #1d4ed8;
+      }
+    }
+
+    .btn-secondary-action {
+      background: white;
+      color: #334155;
+      border: 1px solid #cbd5e1;
+      &:hover {
+        background: #f8fafc;
+      }
+    }
+  }
+}
+
+.metrics-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 1.25rem;
+  margin-bottom: 2.5rem;
+
+  .metric-card {
+    background: white;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    padding: 1.25rem 1.5rem;
+    display: flex;
+    align-items: center;
+    gap: 1.25rem;
+
+    .metric-icon {
+      width: 48px;
+      height: 48px;
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+
+      &.blue {
+        background: #eff6ff;
+        color: #2563eb;
+      }
+      &.emerald {
+        background: #ecfdf5;
+        color: #059669;
+      }
+      &.purple {
+        background: #f5f3ff;
+        color: #7c3aed;
+      }
+    }
+
+    .metric-details {
+      display: flex;
+      flex-direction: column;
+
+      .metric-label {
+        font-size: 0.8rem;
+        color: #64748b;
+        font-weight: 500;
+      }
+
+      .metric-value {
+        font-size: 1.45rem;
+        font-weight: 700;
+        color: #0f172a;
+      }
+    }
+  }
+}
+
+.dashboard-section {
+  margin-bottom: 3rem;
+
+  .section-title-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    margin-bottom: 1.25rem;
+
+    h2 {
+      font-size: 1.25rem;
+      font-weight: 700;
+      color: #0f172a;
+      margin: 0;
+    }
+
+    .section-link {
+      font-size: 0.85rem;
+      color: #2563eb;
+      text-decoration: none;
+      font-weight: 600;
+      &:hover {
+        text-decoration: underline;
+      }
+    }
+  }
+}
+
+.palette-swatches-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.85rem;
+
+  .favorite-color-chip {
+    background: white;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    padding: 0.5rem 0.85rem;
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+
+    .chip-color {
+      width: 24px;
+      height: 24px;
+      border-radius: 6px;
+      border: 1px solid rgba(0, 0, 0, 0.1);
+    }
+
+    .chip-info {
+      display: flex;
+      flex-direction: column;
+
+      .chip-name {
+        font-size: 0.82rem;
+        font-weight: 600;
+        color: #1e293b;
+      }
+      .chip-hex {
+        font-size: 0.72rem;
+        color: #64748b;
+        font-family: monospace;
+      }
+    }
+  }
+}
+
+.projects-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 1.5rem;
+
+  .project-card {
+    background: white;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    overflow: hidden;
+    cursor: pointer;
+    transition: transform 0.15s, box-shadow 0.15s;
+
+    &:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 10px 20px -5px rgba(0, 0, 0, 0.08);
+    }
+
+    .card-media {
+      position: relative;
+      height: 180px;
+      background: #f1f5f9;
+
+      img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+      }
+
+      .card-overlay-badge {
+        position: absolute;
+        bottom: 8px;
+        left: 8px;
+        background: rgba(15, 23, 42, 0.75);
+        color: white;
+        font-size: 0.7rem;
+        padding: 0.2rem 0.6rem;
+        border-radius: 4px;
+        backdrop-filter: blur(4px);
+      }
+    }
+
+    .card-body {
+      padding: 1rem;
+
+      .project-title {
+        font-size: 0.98rem;
+        font-weight: 600;
+        color: #0f172a;
+        margin: 0 0 0.5rem;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      .color-chips {
+        display: flex;
+        align-items: center;
+        gap: 0.4rem;
+        margin-bottom: 0.75rem;
+
+        .applied-color-dot {
+          width: 14px;
+          height: 14px;
+          border-radius: 50%;
+          border: 1px solid rgba(0,0,0,0.15);
+        }
+
+        .color-count-text {
+          font-size: 0.78rem;
+          color: #64748b;
+        }
+      }
+
+      .card-footer {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        border-top: 1px solid #f1f5f9;
+        padding-top: 0.65rem;
+
+        .card-date {
+          font-size: 0.78rem;
+          color: #94a3b8;
+        }
+
+        .btn-delete {
+          background: none;
+          border: none;
+          color: #94a3b8;
+          cursor: pointer;
+          padding: 4px;
+          border-radius: 4px;
+
+          &:hover {
+            color: #ef4444;
+            background: #fef2f2;
+          }
+        }
+      }
+    }
+  }
+}
+
+.empty-state {
+  background: white;
+  border: 1px dashed #cbd5e1;
+  border-radius: 12px;
+  padding: 3.5rem 1.5rem;
+  text-align: center;
+
+  .empty-icon {
+    color: #94a3b8;
+    margin-bottom: 1rem;
+  }
+
+  h3 {
+    font-size: 1.15rem;
+    font-weight: 700;
+    color: #0f172a;
+    margin: 0 0 0.4rem;
+  }
+
+  p {
+    font-size: 0.9rem;
+    color: #64748b;
+    margin: 0 0 1.5rem;
+  }
+
+  .empty-actions {
+    display: flex;
+    justify-content: center;
+    gap: 0.75rem;
+  }
+}

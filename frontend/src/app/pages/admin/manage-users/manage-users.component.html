@@ -1,0 +1,65 @@
+<div class="manage-users-page">
+  <div class="page-container">
+    <div class="page-header">
+      <div>
+        <a routerLink="/admin/dashboard" class="back-link">&larr; Admin Overview</a>
+        <h1>Manage System Users</h1>
+        <p>Authorize administrators, review registered accounts, and manage roles</p>
+      </div>
+    </div>
+
+    <div *ngIf="message" class="alert alert-success">{{ message }}</div>
+    <div *ngIf="errorMessage" class="alert alert-error">{{ errorMessage }}</div>
+
+    <div class="table-container">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>User</th>
+            <th>Email</th>
+            <th>Role</th>
+            <th>Registered</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let u of users">
+            <td>
+              <div class="user-cell">
+                <div class="avatar">{{ u.name.charAt(0) }}</div>
+                <div class="name-box">
+                  <span class="user-name">{{ u.name }}</span>
+                </div>
+              </div>
+            </td>
+            <td>{{ u.email }}</td>
+            <td>
+              <span class="role-badge" [class.admin]="u.role === 'ADMIN'">
+                {{ u.role }}
+              </span>
+            </td>
+            <td>{{ u.createdAt | date:'mediumDate' }}</td>
+            <td>
+              <div class="action-buttons">
+                <button
+                  class="btn-action-role"
+                  (click)="toggleRole(u)"
+                  title="Toggle Role"
+                >
+                  {{ u.role === 'ADMIN' ? 'Demote to USER' : 'Promote to ADMIN' }}
+                </button>
+                <button
+                  class="btn-action-delete"
+                  (click)="deleteUser(u)"
+                  title="Delete user"
+                >
+                  Delete
+                </button>
+              </div>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>

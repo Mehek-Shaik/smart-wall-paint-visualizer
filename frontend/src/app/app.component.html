@@ -1,0 +1,63 @@
+<div class="app-layout">
+  <header class="app-header">
+    <div class="header-container">
+      <a routerLink="/" class="brand-logo">
+        <div class="brand-icon">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M19 11V4a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h7m8-8l3 3-7 7-3-1 1-3 6-6z"/>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <span class="brand-name">Smart Wall Paint Visualizer</span>
+          <span class="brand-tagline">Visualize Your Walls Before You Paint</span>
+        </div>
+      </a>
+
+      <nav class="nav-links">
+        <a routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{exact: true}">Home</a>
+
+        <ng-container *ngIf="authService.currentUser$ | async as user; else guestNav">
+          <a routerLink="/dashboard" routerLinkActive="active">Dashboard</a>
+          <a routerLink="/upload-room" routerLinkActive="active">Upload Room</a>
+          <a routerLink="/visualizer" routerLinkActive="active">Visualizer</a>
+          <a routerLink="/saved-designs" routerLinkActive="active">Saved Designs</a>
+          <a routerLink="/profile" routerLinkActive="active">Profile</a>
+
+          <ng-container *ngIf="user.role === 'ADMIN'">
+            <a routerLink="/admin/dashboard" routerLinkActive="active" class="admin-badge-link">Admin Portal</a>
+          </ng-container>
+
+          <div class="user-action">
+            <span class="user-greeting">{{ user.name }}</span>
+            <button class="btn-logout" (click)="logout()">Sign Out</button>
+          </div>
+        </ng-container>
+
+        <ng-template #guestNav>
+          <a routerLink="/login" routerLinkActive="active" class="nav-btn-link">Sign In</a>
+          <a routerLink="/register" class="btn-primary-nav">Get Started Free</a>
+          <a routerLink="/admin/login" class="admin-quick-link">Admin Access</a>
+        </ng-template>
+      </nav>
+    </div>
+  </header>
+
+  <main class="app-main-content">
+    <router-outlet></router-outlet>
+  </main>
+
+  <footer class="app-footer">
+    <div class="footer-container">
+      <div class="footer-brand">
+        <p class="brand-title">Smart Wall Paint Visualizer</p>
+        <p class="tagline">"Visualize Your Walls Before You Paint"</p>
+        <p class="copyright">Built with MEAN Stack &bull; MongoDB &bull; Express.js &bull; Angular 15+ &bull; Node.js</p>
+      </div>
+      <div class="footer-links">
+        <a routerLink="/">Home</a>
+        <a routerLink="/dashboard">Projects</a>
+        <a routerLink="/admin/login">Admin Console</a>
+      </div>
+    </div>
+  </footer>
+</div>

@@ -1,0 +1,88 @@
+<div class="profile-page">
+  <div class="page-container">
+    <div class="page-header">
+      <h1>Account Profile & Preferences</h1>
+      <p>Manage your account credentials, security, and saved paint palettes</p>
+    </div>
+
+    <div *ngIf="successMessage" class="alert alert-success">{{ successMessage }}</div>
+    <div *ngIf="errorMessage" class="alert alert-error">{{ errorMessage }}</div>
+
+    <div class="profile-grid">
+      <!-- Edit Profile Card -->
+      <div class="card-box">
+        <h3>User Credentials</h3>
+
+        <form (ngSubmit)="onSaveProfile()" class="profile-form">
+          <div class="form-group">
+            <label for="name">Display Name</label>
+            <input type="text" id="name" [(ngModel)]="name" name="name" required />
+          </div>
+
+          <div class="form-group">
+            <label for="email">Email Address (Read Only)</label>
+            <input type="email" id="email" [value]="email" disabled class="input-disabled" />
+          </div>
+
+          <div class="form-group">
+            <label for="role">User Role</label>
+            <div class="role-badge" [class.admin]="user?.role === 'ADMIN'">
+              {{ user?.role }}
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="new-pass">Update Password (Leave blank to keep unchanged)</label>
+            <input
+              type="password"
+              id="new-pass"
+              [(ngModel)]="newPassword"
+              name="newPassword"
+              placeholder="••••••••"
+            />
+          </div>
+
+          <button type="submit" class="btn-save" [disabled]="isSaving">
+            <span *ngIf="!isSaving">Save Profile Updates</span>
+            <span *ngIf="isSaving">Saving...</span>
+          </button>
+        </form>
+      </div>
+
+      <!-- Favorite Palettes -->
+      <div class="card-box">
+        <h3>Saved Favorite Colors ({{ favoriteColors.length }})</h3>
+
+        <div *ngIf="favoriteColors.length === 0" class="empty-fav">
+          <p>You have not bookmarked any paint swatches yet. Click the star on any swatch in the visualizer to pin it here.</p>
+        </div>
+
+        <div class="fav-colors-list" *ngIf="favoriteColors.length > 0">
+          <div *ngFor="let c of favoriteColors" class="fav-color-item">
+            <span class="swatch-box" [style.backgroundColor]="c.hex"></span>
+            <div class="fav-details">
+              <strong>{{ c.name }}</strong>
+              <span>{{ c.hex }} &bull; {{ c.category }}</span>
+            </div>
+            <button class="btn-remove-fav" (click)="removeFavoriteColor(c.name)" title="Remove from favorites">&times;</button>
+          </div>
+        </div>
+
+        <h3 class="wallpaper-fav-title">Favorite Wallpapers & Patterns ({{ favoritePatterns.length }})</h3>
+        <div *ngIf="favoritePatterns.length === 0" class="empty-fav">
+          <p>No favorite wallpaper patterns saved.</p>
+        </div>
+        <div class="fav-patterns-list" *ngIf="favoritePatterns.length > 0">
+          <div *ngFor="let p of favoritePatterns" class="fav-pattern-item">
+            <img [src]="p.imageUrl" [alt]="p.name" />
+            <div class="fav-details">
+              <strong>{{ p.name }}</strong>
+              <span>{{ p.style }}</span>
+            </div>
+            <button class="btn-remove-fav" (click)="removeFavoritePattern(p._id)" title="Remove">&times;</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>

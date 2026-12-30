@@ -1,0 +1,208 @@
+.manage-colors-page {
+  padding: 2.5rem 1.5rem 4rem;
+}
+
+.page-container {
+  max-width: 1250px;
+  margin: 0 auto;
+}
+
+.page-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 2rem;
+  flex-wrap: wrap;
+  gap: 1rem;
+
+  .back-link {
+    color: #64748b;
+    text-decoration: none;
+    font-size: 0.85rem;
+    display: inline-block;
+    margin-bottom: 0.5rem;
+    &:hover { color: #2563eb; }
+  }
+
+  h1 {
+    font-size: 1.85rem;
+    font-weight: 700;
+    color: #0f172a;
+    margin: 0 0 0.35rem;
+  }
+
+  p { color: #64748b; margin: 0; }
+
+  .btn-primary {
+    background: #2563eb;
+    color: white;
+    border: none;
+    padding: 0.65rem 1.25rem;
+    border-radius: 8px;
+    font-weight: 600;
+    cursor: pointer;
+    &:hover { background: #1d4ed8; }
+  }
+}
+
+.alert {
+  padding: 0.75rem 1rem;
+  border-radius: 8px;
+  font-size: 0.88rem;
+  margin-bottom: 1.5rem;
+}
+.alert-success { background: #ecfdf5; border: 1px solid #a7f3d0; color: #065f46; }
+.alert-error { background: #fef2f2; border: 1px solid #fecaca; color: #b91c1c; }
+
+.create-panel {
+  background: white;
+  border: 1px solid #cbd5e1;
+  border-radius: 12px;
+  padding: 1.75rem;
+  margin-bottom: 2rem;
+  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
+
+  h3 {
+    font-size: 1.15rem;
+    font-weight: 700;
+    color: #0f172a;
+    margin: 0 0 1.25rem;
+  }
+
+  .create-form-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 1.25rem;
+    margin-bottom: 1.25rem;
+
+    .form-group {
+      display: flex;
+      flex-direction: column;
+      gap: 0.4rem;
+
+      label {
+        font-size: 0.82rem;
+        font-weight: 600;
+        color: #334155;
+      }
+
+      input, select {
+        padding: 0.65rem 0.8rem;
+        border: 1px solid #cbd5e1;
+        border-radius: 6px;
+        font-size: 0.9rem;
+        outline: none;
+        &:focus { border-color: #2563eb; }
+      }
+
+      .hex-input-box {
+        display: flex;
+        gap: 0.5rem;
+        align-items: center;
+
+        .color-picker-input {
+          width: 38px;
+          height: 38px;
+          padding: 0;
+          border: 1px solid #cbd5e1;
+          border-radius: 6px;
+          cursor: pointer;
+        }
+
+        input[type="text"] {
+          flex: 1;
+        }
+      }
+    }
+  }
+
+  .btn-create-submit {
+    background: #2563eb;
+    color: white;
+    border: none;
+    padding: 0.75rem 1.5rem;
+    border-radius: 8px;
+    font-weight: 600;
+    cursor: pointer;
+    &:hover { background: #1d4ed8; }
+  }
+}
+
+.colors-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 1.25rem;
+
+  .color-card {
+    background: white;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+
+    .color-preview-box {
+      height: 100px;
+      border-bottom: 1px solid rgba(0, 0, 0, 0.05);
+    }
+
+    .color-info {
+      padding: 1rem;
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+
+      h4 {
+        margin: 0 0 0.25rem;
+        font-size: 0.95rem;
+        color: #0f172a;
+      }
+
+      .hex-value {
+        font-family: monospace;
+        font-size: 0.8rem;
+        color: #2563eb;
+        font-weight: 600;
+        margin-bottom: 0.2rem;
+      }
+
+      .cat-value {
+        font-size: 0.75rem;
+        color: #64748b;
+        margin-bottom: 0.6rem;
+      }
+
+      .finishes-tags {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.35rem;
+        margin-bottom: 1rem;
+
+        .finish-tag {
+          font-size: 0.68rem;
+          background: #f1f5f9;
+          color: #475569;
+          padding: 0.15rem 0.45rem;
+          border-radius: 4px;
+        }
+      }
+
+      .card-action {
+        margin-top: auto;
+        border-top: 1px solid #f1f5f9;
+        padding-top: 0.6rem;
+
+        .btn-delete {
+          background: none;
+          border: none;
+          color: #ef4444;
+          font-size: 0.78rem;
+          cursor: pointer;
+          padding: 0;
+          font-weight: 500;
+          &:hover { text-decoration: underline; }
+        }
+      }
+    }
+  }
+}

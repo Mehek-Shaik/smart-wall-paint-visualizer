@@ -1,0 +1,90 @@
+<div class="project-details-page">
+  <div class="page-container" *ngIf="project">
+    <div class="details-header">
+      <div class="header-left">
+        <a routerLink="/saved-designs" class="back-link">&larr; Back to Saved Designs</a>
+        <h1>{{ project.name }}</h1>
+        <p class="meta-line">Created {{ project.createdAt | date:'medium' }} &bull; Last updated {{ project.updatedAt | date:'medium' }}</p>
+      </div>
+
+      <div class="header-actions">
+        <button class="btn-delete-proj" (click)="deleteProject()">Delete Design</button>
+        <a [routerLink]="['/visualizer', project._id]" class="btn-open-visualizer">Open in Paint Visualizer &rarr;</a>
+      </div>
+    </div>
+
+    <div class="details-grid">
+      <!-- Media preview -->
+      <div class="preview-column">
+        <div class="image-frame">
+          <img [src]="project.originalImageUrl" [alt]="project.name" />
+        </div>
+      </div>
+
+      <!-- Specifications -->
+      <div class="specs-column">
+        <!-- Palette Finishes -->
+        <div class="spec-card">
+          <h3>Applied Paint Finishes ({{ project.appliedColors.length }})</h3>
+          <div *ngIf="!project.appliedColors?.length" class="empty-applied">
+            <p>No paint swatches applied yet.</p>
+          </div>
+          <div class="applied-list" *ngIf="project.appliedColors?.length">
+            <div *ngFor="let c of project.appliedColors" class="applied-item">
+              <span class="color-swatch-box" [style.backgroundColor]="c.hex"></span>
+              <div class="applied-info">
+                <strong>{{ c.colorName }}</strong>
+                <span class="color-code">{{ c.hex }}</span>
+                <span class="sheen-tag">{{ c.finish }} Finish</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Wall Coordinates & Polygon Layers -->
+        <div class="spec-card">
+          <h3>Architectural Wall Regions ({{ project.wallSelections.length }})</h3>
+          <div *ngIf="!project.wallSelections?.length" class="empty-applied">
+            <p>No custom polygon boundaries defined.</p>
+          </div>
+          <div class="wall-regions-list" *ngIf="project.wallSelections?.length">
+            <div *ngFor="let w of project.wallSelections; let i = index" class="region-item">
+              <span class="region-number">Zone {{ i + 1 }}</span>
+              <div class="region-specs">
+                <span class="region-title">{{ w.name || 'Wall Segment' }}</span>
+                <span class="region-meta">{{ w.points.length }} Polygon Vertices &bull; {{ w.finish }} ({{ w.opacity * 100 | number:'1.0-0' }}% Opacity)</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Render Settings -->
+        <div class="spec-card">
+          <h3>Render Environment Settings</h3>
+          <div class="settings-specs-grid" *ngIf="project.settings">
+            <div class="setting-item">
+              <span class="label">Blend Mode</span>
+              <span class="val">{{ project.settings.blendMode }}</span>
+            </div>
+            <div class="setting-item">
+              <span class="label">Opacity</span>
+              <span class="val">{{ project.settings.opacity * 100 | number:'1.0-0' }}%</span>
+            </div>
+            <div class="setting-item">
+              <span class="label">Brightness</span>
+              <span class="val">{{ project.settings.brightness }}%</span>
+            </div>
+            <div class="setting-item">
+              <span class="label">Contrast</span>
+              <span class="val">{{ project.settings.contrast }}%</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="page-container" *ngIf="isLoading">
+    <p>Loading project details...</p>
+  </div>
+</div>

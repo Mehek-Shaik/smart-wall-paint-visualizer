@@ -1,0 +1,78 @@
+<div class="manage-colors-page">
+  <div class="page-container">
+    <div class="page-header">
+      <div>
+        <a routerLink="/admin/dashboard" class="back-link">&larr; Admin Overview</a>
+        <h1>Paint Color Catalog Management</h1>
+        <p>Maintain the visualizer palette, RGB calibration, and available paint sheens</p>
+      </div>
+
+      <button class="btn-primary" (click)="showCreateModal = !showCreateModal">
+        {{ showCreateModal ? 'Close Form' : '+ Add New Color Swatch' }}
+      </button>
+    </div>
+
+    <div *ngIf="message" class="alert alert-success">{{ message }}</div>
+    <div *ngIf="errorMessage" class="alert alert-error">{{ errorMessage }}</div>
+
+    <!-- Create Color Form Panel -->
+    <div class="create-panel" *ngIf="showCreateModal">
+      <h3>Add Architectural Paint Color</h3>
+      <div class="create-form-grid">
+        <div class="form-group">
+          <label for="c-name">Color Name</label>
+          <input type="text" id="c-name" [(ngModel)]="newColorName" placeholder="e.g. Nordic Moss Green" />
+        </div>
+
+        <div class="form-group">
+          <label for="c-hex">HEX Value</label>
+          <div class="hex-input-box">
+            <input type="color" [(ngModel)]="newColorHex" class="color-picker-input" />
+            <input type="text" id="c-hex" [(ngModel)]="newColorHex" placeholder="#3B82F6" />
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="c-category">Color Category</label>
+          <select id="c-category" [(ngModel)]="newColorCategory">
+            <option value="Cool Tones">Cool Tones</option>
+            <option value="Warm Tones">Warm Tones</option>
+            <option value="Neutrals">Neutrals</option>
+            <option value="Earthy">Earthy</option>
+            <option value="Pastels">Pastels</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label for="c-finishes">Finish Sheens (comma separated)</label>
+          <input type="text" id="c-finishes" [(ngModel)]="newColorFinish" placeholder="Matte, Eggshell, Satin, Semi-Gloss" />
+        </div>
+      </div>
+
+      <button class="btn-create-submit" (click)="createColor()" [disabled]="isCreating">
+        <span *ngIf="!isCreating">Save Color to Visualizer Library</span>
+        <span *ngIf="isCreating">Saving Color...</span>
+      </button>
+    </div>
+
+    <!-- Colors Grid / Table -->
+    <div class="colors-grid">
+      <div *ngFor="let c of colors" class="color-card">
+        <div class="color-preview-box" [style.backgroundColor]="c.hex"></div>
+        <div class="color-info">
+          <h4>{{ c.name }}</h4>
+          <span class="hex-value">{{ c.hex }}</span>
+          <span class="cat-value">{{ c.category }} &bull; RGB({{ c.rgb }})</span>
+
+          <div class="finishes-tags" *ngIf="c.finishOptions?.length">
+            <span *ngFor="let f of c.finishOptions" class="finish-tag">{{ f }}</span>
+          </div>
+
+          <div class="card-action">
+            <button class="btn-delete" (click)="deleteColor(c)">Delete Swatch</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>

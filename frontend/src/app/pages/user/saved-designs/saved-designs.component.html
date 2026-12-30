@@ -1,0 +1,74 @@
+<div class="saved-designs-page">
+  <div class="page-container">
+    <div class="page-header">
+      <div>
+        <h1>Saved Wall Designs</h1>
+        <p>Browse and resume all your custom room color studies</p>
+      </div>
+      <div class="header-actions">
+        <a routerLink="/upload-room" class="btn-primary">+ Upload New Room</a>
+      </div>
+    </div>
+
+    <!-- Search Bar -->
+    <div class="search-bar-row">
+      <input
+        type="text"
+        [(ngModel)]="searchTerm"
+        placeholder="Filter by project name or color (e.g. Sage Green)..."
+        class="search-input"
+      />
+      <span class="count-badge">{{ filteredProjects.length }} designs</span>
+    </div>
+
+    <!-- Content State -->
+    <div *ngIf="isLoading" class="loading-state">
+      <div class="spinner"></div>
+      <p>Loading your saved room designs...</p>
+    </div>
+
+    <div *ngIf="!isLoading && filteredProjects.length === 0" class="empty-state">
+      <p>No room designs found matching your search.</p>
+      <a routerLink="/upload-room" class="btn-primary">Create New Visualization</a>
+    </div>
+
+    <div *ngIf="!isLoading && filteredProjects.length > 0" class="designs-grid">
+      <div *ngFor="let p of filteredProjects" class="design-card" [routerLink]="['/visualizer', p._id]">
+        <div class="card-img-box">
+          <img [src]="p.originalImageUrl" [alt]="p.name" />
+          <div class="badge-pill" *ngIf="p.appliedColors?.length">
+            {{ p.appliedColors.length }} Paint Finishes
+          </div>
+        </div>
+        <div class="card-content">
+          <h3>{{ p.name }}</h3>
+
+          <div class="swatches-preview" *ngIf="p.appliedColors?.length">
+            <span
+              *ngFor="let c of p.appliedColors"
+              class="swatch-mini"
+              [style.backgroundColor]="c.hex"
+              [title]="c.colorName + ' (' + c.finish + ')'"
+            ></span>
+            <span class="color-lead-label">{{ p.appliedColors[0].colorName }}</span>
+          </div>
+
+          <div class="card-bottom">
+            <span class="date-text">{{ p.updatedAt | date:'mediumDate' }}</span>
+            <div class="action-buttons">
+              <a [routerLink]="['/projects', p._id]" (click)="$event.stopPropagation()" class="btn-details-link">
+                Details
+              </a>
+              <button class="btn-icon-delete" (click)="deleteProject(p._id, $event)" title="Delete design">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
+                  <polyline points="3 6 5 6 21 6"/>
+                  <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
+                </svg>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
