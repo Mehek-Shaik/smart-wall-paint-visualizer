@@ -1,4 +1,4 @@
-import { User, Color, Pattern, Project, AdminStats } from '../types';
+import { User, Color, Pattern, Project, AdminStats, RecentColor } from '../types';
 
 const TOKEN_KEY = 'swpv_auth_token';
 const USER_KEY = 'swpv_auth_user';
@@ -16,6 +16,9 @@ export const authStorage = {
   },
   setSession: (token: string, user: User) => {
     localStorage.setItem(TOKEN_KEY, token);
+    localStorage.setItem(USER_KEY, JSON.stringify(user));
+  },
+  setUser: (user: User) => {
     localStorage.setItem(USER_KEY, JSON.stringify(user));
   },
   clearSession: () => {
@@ -84,6 +87,19 @@ export const api = {
   toggleFavoritePattern: (patternId: string) =>
     request<{ favoritePatterns: string[] }>(`/users/favorites/patterns/${encodeURIComponent(patternId)}`, {
       method: 'POST',
+    }),
+  toggleFavoritePalette: (paletteId: string) =>
+    request<{ favoritePalettes: string[] }>(`/users/favorites/palettes/${encodeURIComponent(paletteId)}`, {
+      method: 'POST',
+    }),
+  toggleSavedCollection: (collectionId: string) =>
+    request<{ savedCollections: string[] }>(`/users/favorites/collections/${encodeURIComponent(collectionId)}`, {
+      method: 'POST',
+    }),
+  addRecentColor: (color: { name: string; hex: string; code?: string; rgb?: string; category?: string }) =>
+    request<{ recentColors: RecentColor[] }>('/users/recent-colors', {
+      method: 'POST',
+      body: JSON.stringify(color),
     }),
 
   // Colors

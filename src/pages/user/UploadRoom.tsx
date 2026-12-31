@@ -1,5 +1,6 @@
 import React, { useState, useRef } from 'react';
 import { api } from '../../services/api';
+import { ROOM_IMAGES } from '../../data/roomImages';
 import { UploadCloud, CheckCircle2, AlertCircle, ArrowRight } from 'lucide-react';
 
 interface UploadRoomProps {
@@ -9,18 +10,23 @@ interface UploadRoomProps {
 const SAMPLE_ROOMS = [
   {
     name: 'Modern Minimalist Living Room',
-    url: 'https://images.unsplash.com/photo-1600210492486-724fe5c67fb0?w=1200&auto=format&fit=crop&q=80',
+    url: ROOM_IMAGES.heroLivingRoom,
     type: 'Living Room',
   },
   {
-    name: 'Warm Scandinavian Bedroom',
-    url: 'https://images.unsplash.com/photo-1616594039964-ae9021a400a0?w=1200&auto=format&fit=crop&q=80',
+    name: 'Warm Coastal Bedroom',
+    url: ROOM_IMAGES.bedroom,
     type: 'Bedroom',
   },
   {
     name: 'Contemporary Dining Space',
-    url: 'https://images.unsplash.com/photo-1617806118233-18e1de247200?w=1200&auto=format&fit=crop&q=80',
+    url: ROOM_IMAGES.dining,
     type: 'Dining Room',
+  },
+  {
+    name: 'Bright Architectural Kitchen',
+    url: ROOM_IMAGES.kitchen,
+    type: 'Kitchen',
   },
 ];
 

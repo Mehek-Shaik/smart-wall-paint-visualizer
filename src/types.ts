@@ -1,3 +1,12 @@
+export interface RecentColor {
+  name: string;
+  hex: string;
+  code?: string;
+  rgb?: string;
+  category?: string;
+  exploredAt?: string;
+}
+
 export interface User {
   id?: string;
   _id: string;
@@ -6,12 +15,16 @@ export interface User {
   role: 'USER' | 'ADMIN';
   favoriteColors?: string[];
   favoritePatterns?: string[];
+  favoritePalettes?: string[];
+  savedCollections?: string[];
+  recentColors?: RecentColor[];
   projectCount?: number;
   createdAt?: string;
 }
 
 export interface Color {
   _id: string;
+  code?: string;
   name: string;
   hex: string;
   rgb: string;
@@ -22,6 +35,34 @@ export interface Color {
   tags?: string[];
   swatchImage?: string;
   createdAt?: string;
+}
+
+export interface PaletteSwatch {
+  name: string;
+  code: string;
+  hex: string;
+  rgb?: string;
+  family: string;
+  role?: string;
+}
+
+export interface ColorPalette {
+  id: string;
+  name: string;
+  category: string;
+  description: string;
+  roomImage: string;
+  swatches: PaletteSwatch[];
+}
+
+export interface ColorCollection {
+  id: string;
+  title: string;
+  subtitle: string;
+  description: string;
+  roomType: string;
+  bannerImage: string;
+  swatches: { name: string; code: string; hex: string; rgb: string; family: string }[];
 }
 
 export interface Pattern {

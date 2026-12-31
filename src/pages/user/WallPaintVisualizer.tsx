@@ -1,13 +1,27 @@
-import React, { useEffect, useRef, useState, useCallback } from 'react';
+import React, { useEffect, useRef, useState, useCallback, useMemo } from 'react';
 import { api, authStorage } from '../../services/api';
-import { Color, Pattern, Project, User, WallSelection, WallPoint, BrushStroke } from '../../types';
+import { Color, ColorPalette, Pattern, Project, RecentColor, User, WallSelection, WallPoint, BrushStroke } from '../../types';
+import { ROOM_IMAGES } from '../../data/roomImages';
+import { CURATED_PALETTES } from '../../data/palettesAndCollections';
+import {
+  formatRgbString,
+  getHarmonies,
+  isValidHex,
+  isValidRgb,
+  normalizeHex,
+  rgbToHex,
+} from '../../utils/colorMath';
+import { visualizerHandoff } from '../../utils/visualizerHandoff';
 import {
   buildAppliedColors,
   buildAppliedPatterns,
+  clientToImageCoords,
+  computeFittedCanvasSize,
   downloadCanvasAsPng,
   drawBrushMask,
   getPatternScale,
   isPointInBrushWall,
+  isPointInPolygon,
   normalizeOpacity,
   renderWallsToContext,
 } from '../../utils/canvasRenderer';
@@ -35,16 +49,20 @@ import {
   CopyPlus,
   Plus,
   Loader2,
+  Palette,
+  ArrowRight,
 } from 'lucide-react';
 
 interface WallPaintVisualizerProps {
   projectId?: string;
+  currentUser?: User | null;
   onUserUpdated?: (user: User) => void;
   navigate: (route: string, param?: string) => void;
 }
 
 export const WallPaintVisualizer: React.FC<WallPaintVisualizerProps> = ({
   projectId,
+  currentUser,
   onUserUpdated,
   navigate,
 }) => {
@@ -92,13 +110,20 @@ export const WallPaintVisualizer: React.FC<WallPaintVisualizerProps> = ({
   const [isDraggingSplit, setIsDraggingSplit] = useState(false);
 
   // Palette & Sidebar State
-  const [activeTab, setActiveTab] = useState<'colors' | 'patterns' | 'tuning' | 'walls'>('colors');
+  const [activeTab, setActiveTab] = useState<'colors' | 'palettes' | 'patterns' | 'tuning' | 'walls'>('colors');
   const [selectedCategory, setSelectedCategory] = useState('All');
   const [colorSearchQuery, setColorSearchQuery] = useState('');
   const [patternSearchQuery, setPatternSearchQuery] = useState('');
   const [selectedColor, setSelectedColor] = useState<Color | null>(null);
   const [selectedPattern, setSelectedPattern] = useState<Pattern | null>(null);
   const [selectedFinish, setSelectedFinish] = useState('Eggshell');
+  const [customHexInput, setCustomHexInput] = useState('#7FA3B8');
+  const [customRgbInput, setCustomRgbInput] = useState('127, 163, 184');
+  const [customColorError, setCustomColorError] = useState('');
+  const [handedOffPalette, setHandedOffPalette] = useState<ColorPalette | null>(null);
+  const [recentColors, setRecentColors] = useState<RecentColor[]>(() =>
+    visualizerHandoff.getLocalRecentColors()
+  );
 
   // Project Management UI State
   const [isRenamingProject, setIsRenamingProject] = useState(false);
@@ -117,8 +142,16 @@ export const WallPaintVisualizer: React.FC<WallPaintVisualizerProps> = ({
   const [errorMessage, setErrorMessage] = useState('');
   const [showNoWallWarning, setShowNoWallWarning] = useState(false);
 
+  // Canonical Image Dimensions & Live Viewport Fit Size
+  const [imageMeta, setImageMeta] = useState<{ url: string; width: number; height: number } | null>(null);
+  const [viewportSize, setViewportSize] = useState<{ width: number; height: number }>({
+    width: 800,
+    height: 580,
+  });
+
   // Refs
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const canvasViewportRef = useRef<HTMLDivElement | null>(null);
   const imageRef = useRef<HTMLImageElement | null>(null);
   const patternImageCache = useRef<Map<string, HTMLImageElement>>(new Map());
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -189,6 +222,9 @@ export const WallPaintVisualizer: React.FC<WallPaintVisualizerProps> = ({
       if (userProfile) {
         setFavoriteColorIds(userProfile.favoriteColors || []);
         setFavoritePatternIds(userProfile.favoritePatterns || []);
+        if (Array.isArray(userProfile.recentColors) && userProfile.recentColors.length > 0) {
+          setRecentColors(userProfile.recentColors);
+        }
         const token = authStorage.getToken();
         if (token) {
           authStorage.setSession(token, userProfile);
@@ -198,6 +234,8 @@ export const WallPaintVisualizer: React.FC<WallPaintVisualizerProps> = ({
 
       if (loadedColors.length > 0) {
         setSelectedColor(loadedColors[0]);
+        setCustomHexInput(loadedColors[0].hex.toUpperCase());
+        setCustomRgbInput(loadedColors[0].rgb || formatRgbString(loadedColors[0].hex));
         if (loadedColors[0].finishOptions?.length) {
           setSelectedFinish(loadedColors[0].finishOptions[0]);
         }
@@ -267,8 +305,7 @@ export const WallPaintVisualizer: React.FC<WallPaintVisualizerProps> = ({
         } else {
           const demoProj = await api.createProject({
             name: 'Living Room Color Studio',
-            originalImageUrl:
-              'https://images.unsplash.com/photo-1600210492486-724fe5c67fb0?w=1200&auto=format&fit=crop&q=80',
+            originalImageUrl: ROOM_IMAGES.heroLivingRoom,
             wallSelections: [
               {
                 id: `wall-${Date.now()}`,
@@ -280,7 +317,7 @@ export const WallPaintVisualizer: React.FC<WallPaintVisualizerProps> = ({
                   { x: 630, y: 490 },
                   { x: 130, y: 500 },
                 ],
-                colorHex: '#2B6CB0',
+                colorHex: '#7FA3B8',
                 colorName: 'Ocean Breeze Blue',
                 finish: 'Eggshell',
                 opacity: 0.70,
@@ -290,7 +327,7 @@ export const WallPaintVisualizer: React.FC<WallPaintVisualizerProps> = ({
               {
                 wallId: 'demo-wall-1',
                 colorName: 'Ocean Breeze Blue',
-                hex: '#2B6CB0',
+                hex: '#7FA3B8',
                 finish: 'Eggshell',
               },
             ],
@@ -305,6 +342,40 @@ export const WallPaintVisualizer: React.FC<WallPaintVisualizerProps> = ({
           applyLoadedProject(demoProj);
         }
       }
+
+      // Consume pending color / palette handoffs from Explore Colors, Palettes, Collections, or Favorites
+      const pendingColor = visualizerHandoff.getPendingColor();
+      if (pendingColor && isValidHex(pendingColor.hex)) {
+        const normalized = normalizeHex(pendingColor.hex);
+        const match = loadedColors.find(
+          (c) =>
+            (pendingColor.id && c._id === pendingColor.id) ||
+            c.hex.toUpperCase() === normalized
+        );
+        const resolved: Color = match || {
+          _id: pendingColor.id || `custom-${normalized}`,
+          name: pendingColor.name || normalized,
+          hex: normalized,
+          rgb: pendingColor.rgb || formatRgbString(normalized),
+          code: pendingColor.code,
+          category: pendingColor.family || 'Custom',
+          finishOptions: ['Matte', 'Eggshell', 'Satin', 'Semi-Gloss'],
+        };
+        setSelectedColor(resolved);
+        setCustomHexInput(normalized);
+        setCustomRgbInput(resolved.rgb || formatRgbString(normalized));
+        setActiveTab('colors');
+        visualizerHandoff.clearPendingColor();
+        showStatus(`Ready to paint with "${resolved.name}" (${normalized}). Click Apply or select a wall.`);
+      }
+
+      const pendingPalette = visualizerHandoff.getPendingPalette();
+      if (pendingPalette) {
+        setHandedOffPalette(pendingPalette);
+        setActiveTab('palettes');
+        visualizerHandoff.clearPendingPalette();
+        showStatus(`Loaded palette "${pendingPalette.name}". Assign any shade to your walls.`);
+      }
     } catch (err: any) {
       console.error('Initialization error in visualizer:', err);
       setLoadError(err?.message || 'Failed to load visualizer project and palette data.');
@@ -317,24 +388,86 @@ export const WallPaintVisualizer: React.FC<WallPaintVisualizerProps> = ({
     initializeStudio();
   }, [initializeStudio]);
 
-  // Preload and cache room image with CORS retry fallback
+  // Observe viewport container size so canvas always scales cleanly on desktop, tablet, and mobile
   useEffect(() => {
-    if (!project?.originalImageUrl) return;
+    const el = canvasViewportRef.current;
+    if (!el) return;
+
+    const measure = () => {
+      const w = el.clientWidth;
+      const maxH = Math.max(320, Math.min(620, Math.floor(window.innerHeight * 0.7)));
+      if (w > 0) {
+        setViewportSize((prev) =>
+          Math.abs(prev.width - w) < 0.5 && prev.height === maxH ? prev : { width: w, height: maxH }
+        );
+      }
+    };
+
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    window.addEventListener('resize', measure);
+    window.addEventListener('orientationchange', measure);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener('resize', measure);
+      window.removeEventListener('orientationchange', measure);
+    };
+  }, [isLoading]);
+
+  // Exact uniform display dimensions matching original image aspect ratio (zero stretch/squash)
+  const displaySize = useMemo(() => {
+    if (!imageMeta) return { width: 0, height: 0 };
+    return computeFittedCanvasSize(
+      viewportSize.width,
+      viewportSize.height,
+      imageMeta.width,
+      imageMeta.height
+    );
+  }, [imageMeta, viewportSize]);
+
+  // Screen-to-image ratio (image pixels per rendered CSS pixel) for crisp handles & snap radii
+  const uiScale = useMemo(() => {
+    if (!imageMeta || displaySize.width <= 0) return 1;
+    return imageMeta.width / displaySize.width;
+  }, [imageMeta, displaySize.width]);
+
+  // Preload and cache room image with CORS retry fallback & stale-load cancellation
+  useEffect(() => {
+    const url = project?.originalImageUrl;
+    if (!url) {
+      imageRef.current = null;
+      setImageMeta(null);
+      return;
+    }
+
+    let cancelled = false;
+    imageRef.current = null;
+    setImageMeta(null);
+
+    const commitLoadedImage = (loaded: HTMLImageElement) => {
+      if (cancelled) return;
+      const w = loaded.naturalWidth;
+      const h = loaded.naturalHeight;
+      if (w <= 0 || h <= 0) return;
+      imageRef.current = loaded;
+      setImageMeta({ url, width: w, height: h });
+    };
+
     const img = new Image();
     img.crossOrigin = 'anonymous';
-    img.onload = () => {
-      imageRef.current = img;
-      renderCanvas();
-    };
+    img.onload = () => commitLoadedImage(img);
     img.onerror = () => {
+      if (cancelled) return;
       const fallback = new Image();
-      fallback.onload = () => {
-        imageRef.current = fallback;
-        renderCanvas();
-      };
-      fallback.src = project.originalImageUrl;
+      fallback.onload = () => commitLoadedImage(fallback);
+      fallback.src = url;
     };
-    img.src = project.originalImageUrl;
+    img.src = url;
+
+    return () => {
+      cancelled = true;
+    };
   }, [project?.originalImageUrl]);
 
   // Preload Wallpaper Pattern Textures (from library and existing project walls)
@@ -353,13 +486,13 @@ export const WallPaintVisualizer: React.FC<WallPaintVisualizerProps> = ({
         img.crossOrigin = 'anonymous';
         img.onload = () => {
           patternImageCache.current.set(url, img);
-          renderCanvas();
+          setImageMeta((prev) => (prev ? { ...prev } : prev));
         };
         img.onerror = () => {
           const fallback = new Image();
           fallback.onload = () => {
             patternImageCache.current.set(url, fallback);
-            renderCanvas();
+            setImageMeta((prev) => (prev ? { ...prev } : prev));
           };
           fallback.src = url;
         };
@@ -368,14 +501,13 @@ export const WallPaintVisualizer: React.FC<WallPaintVisualizerProps> = ({
     });
   }, [patterns, wallSelections]);
 
-  // Coordinate Conversion Helper: Client mouse/touch to Canvas internal resolution
+  // Canonical Coordinate Conversion: Client pointer position -> Original image coordinates [0..natW, 0..natH]
   const getCanvasCoordinates = (
-    e: React.MouseEvent<HTMLCanvasElement> | React.TouchEvent<HTMLCanvasElement>
+    e: React.PointerEvent<HTMLCanvasElement> | React.MouseEvent<HTMLCanvasElement> | React.TouchEvent<HTMLCanvasElement>
   ): WallPoint | null => {
     const canvas = canvasRef.current;
-    if (!canvas) return null;
-    const rect = canvas.getBoundingClientRect();
-    if (rect.width === 0 || rect.height === 0) return null;
+    const img = imageRef.current;
+    if (!canvas || !img || img.naturalWidth <= 0 || img.naturalHeight <= 0) return null;
 
     let clientX = 0;
     let clientY = 0;
@@ -390,17 +522,11 @@ export const WallPaintVisualizer: React.FC<WallPaintVisualizerProps> = ({
         return null;
       }
     } else {
-      clientX = (e as React.MouseEvent).clientX;
-      clientY = (e as React.MouseEvent).clientY;
+      clientX = e.clientX;
+      clientY = e.clientY;
     }
 
-    const scaleX = canvas.width / rect.width;
-    const scaleY = canvas.height / rect.height;
-
-    return {
-      x: Math.max(0, Math.min(canvas.width, (clientX - rect.left) * scaleX)),
-      y: Math.max(0, Math.min(canvas.height, (clientY - rect.top) * scaleY)),
-    };
+    return clientToImageCoords(clientX, clientY, canvas, img.naturalWidth, img.naturalHeight);
   };
 
   // Helper to render all paint layers onto any target 2D context
@@ -433,9 +559,10 @@ export const WallPaintVisualizer: React.FC<WallPaintVisualizerProps> = ({
         showOutlines,
         activeWallIndex: adjustedActive,
         editVertices: selectionMode === 'edit_points',
+        displayScale: uiScale,
       });
     },
-    [opacity, blendMode, wallSelections, activeWallIndex, selectionMode]
+    [opacity, blendMode, wallSelections, activeWallIndex, selectionMode, uiScale]
   );
 
   // Generates a pristine offscreen canvas for PNG download and saved project snapshots
@@ -464,23 +591,35 @@ export const WallPaintVisualizer: React.FC<WallPaintVisualizerProps> = ({
   }, [brightness, contrast, renderPaintLayer]);
 
   // Main Canvas Rendering Engine
+  // Backing store stays DPR-sharp with identical aspect ratio; context transform maps user space
+  // strictly to canonical original image coordinates [0, naturalWidth] x [0, naturalHeight].
   const renderCanvas = useCallback(() => {
     const canvas = canvasRef.current;
     const img = imageRef.current;
-    if (!canvas || !img) return;
+    if (!canvas || !img || !imageMeta) return;
 
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    const width = img.naturalWidth || 1200;
-    const height = img.naturalHeight || 800;
-    if (canvas.width !== width || canvas.height !== height) {
-      canvas.width = width;
-      canvas.height = height;
+    const width = imageMeta.width;
+    const height = imageMeta.height;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const maxBackingDim = 3000;
+    const targetDisplayW = displaySize.width > 0 ? displaySize.width : width;
+    const desiredScale = Math.max((targetDisplayW * dpr) / width, Math.min(1, maxBackingDim / Math.max(width, height)));
+    const backingScale = Math.min(desiredScale, maxBackingDim / Math.max(width, height));
+    const backingW = Math.max(1, Math.round(width * backingScale));
+    const backingH = Math.max(1, Math.round(height * backingScale));
+
+    if (canvas.width !== backingW || canvas.height !== backingH) {
+      canvas.width = backingW;
+      canvas.height = backingH;
     }
 
-    // Clear canvas
-    ctx.clearRect(0, 0, width, height);
+    // Clear full backing buffer in identity transform, then enter canonical image space
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, backingW, backingH);
+    ctx.setTransform(backingScale, 0, 0, backingScale, 0, 0);
 
     // 1. Draw Base Image Layer with Optical Filters
     ctx.save();
@@ -566,45 +705,63 @@ export const WallPaintVisualizer: React.FC<WallPaintVisualizerProps> = ({
       renderPaintLayer(ctx, shouldShowOutlines, selectionMode === 'brush' ? editingBrushWallIndex : null);
     }
 
-    // 3. Render In-Progress Polygon Draft
+    // 3. Render In-Progress Polygon Draft (exact canonical image coordinates + screen-consistent styling)
     if (isDrawingPolygon && currentPolygonPoints.length > 0) {
+      const snapRadius = 20 * uiScale;
+      const isSnappingToStart =
+        currentPolygonPoints.length >= 3 &&
+        hoverPoint !== null &&
+        Math.hypot(hoverPoint.x - currentPolygonPoints[0].x, hoverPoint.y - currentPolygonPoints[0].y) < snapRadius;
+
       ctx.save();
-      ctx.strokeStyle = '#2563EB';
-      ctx.lineWidth = 2.5;
-      ctx.setLineDash([6, 6]);
       ctx.beginPath();
       ctx.moveTo(currentPolygonPoints[0].x, currentPolygonPoints[0].y);
       for (let i = 1; i < currentPolygonPoints.length; i++) {
         ctx.lineTo(currentPolygonPoints[i].x, currentPolygonPoints[i].y);
       }
-      if (hoverPoint) {
+      if (hoverPoint && !isSnappingToStart) {
         ctx.lineTo(hoverPoint.x, hoverPoint.y);
+      }
+
+      // Subtle live translucent fill showing the exact selected region before closing
+      if (currentPolygonPoints.length >= 3) {
+        ctx.save();
+        ctx.closePath();
+        ctx.fillStyle = selectedColor?.hex || '#2563EB';
+        ctx.globalAlpha = 0.2;
+        ctx.fill();
+        ctx.restore();
+      }
+
+      ctx.strokeStyle = '#2563EB';
+      ctx.lineWidth = Math.max(1.5, 2.5 * uiScale);
+      ctx.setLineDash([6 * uiScale, 5 * uiScale]);
+      if (isSnappingToStart) {
+        ctx.closePath();
       }
       ctx.stroke();
 
-      // Vertex dots
+      // Vertex dots scaled cleanly for consistent visual size on desktop, tablet, and mobile
       currentPolygonPoints.forEach((pt, i) => {
         ctx.fillStyle = i === 0 ? '#10B981' : '#2563EB';
         ctx.strokeStyle = '#FFFFFF';
-        ctx.lineWidth = 2;
+        ctx.lineWidth = Math.max(1.5, 2 * uiScale);
         ctx.setLineDash([]);
         ctx.beginPath();
-        ctx.arc(pt.x, pt.y, i === 0 ? 8 : 6, 0, Math.PI * 2);
+        ctx.arc(pt.x, pt.y, (i === 0 ? 7.5 : 5.5) * uiScale, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
       });
 
-      // Highlight starting vertex if hover is within snap radius
-      if (currentPolygonPoints.length >= 3 && hoverPoint) {
+      // Highlight starting vertex when hovering within snap-to-close radius
+      if (isSnappingToStart) {
         const start = currentPolygonPoints[0];
-        const snapRadius = Math.max(25, width * 0.02);
-        if (Math.hypot(hoverPoint.x - start.x, hoverPoint.y - start.y) < snapRadius) {
-          ctx.strokeStyle = '#10B981';
-          ctx.lineWidth = 3;
-          ctx.beginPath();
-          ctx.arc(start.x, start.y, 12, 0, Math.PI * 2);
-          ctx.stroke();
-        }
+        ctx.strokeStyle = '#10B981';
+        ctx.lineWidth = Math.max(2, 3 * uiScale);
+        ctx.setLineDash([]);
+        ctx.beginPath();
+        ctx.arc(start.x, start.y, 13 * uiScale, 0, Math.PI * 2);
+        ctx.stroke();
       }
       ctx.restore();
     }
@@ -665,8 +822,8 @@ export const WallPaintVisualizer: React.FC<WallPaintVisualizerProps> = ({
     if (selectionMode === 'brush' && hoverPoint) {
       ctx.save();
       ctx.strokeStyle = brushMode === 'eraser' ? '#EF4444' : '#3B82F6';
-      ctx.lineWidth = 2;
-      ctx.setLineDash([4, 4]);
+      ctx.lineWidth = Math.max(1.2, 2 * uiScale);
+      ctx.setLineDash([4 * uiScale, 4 * uiScale]);
       ctx.beginPath();
       ctx.arc(hoverPoint.x, hoverPoint.y, brushSize / 2, 0, Math.PI * 2);
       ctx.stroke();
@@ -674,11 +831,14 @@ export const WallPaintVisualizer: React.FC<WallPaintVisualizerProps> = ({
       // Center crosshair
       ctx.fillStyle = brushMode === 'eraser' ? '#EF4444' : '#3B82F6';
       ctx.beginPath();
-      ctx.arc(hoverPoint.x, hoverPoint.y, 2, 0, Math.PI * 2);
+      ctx.arc(hoverPoint.x, hoverPoint.y, 2 * uiScale, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
     }
   }, [
+    imageMeta,
+    displaySize.width,
+    uiScale,
     brightness,
     contrast,
     viewMode,
@@ -775,20 +935,30 @@ export const WallPaintVisualizer: React.FC<WallPaintVisualizerProps> = ({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [handleUndo, handleRedo]);
 
-  // Mouse / Touch Event Handlers
-  const handleCanvasMouseDown = (e: React.MouseEvent<HTMLCanvasElement> | React.TouchEvent<HTMLCanvasElement>) => {
+  // Unified Pointer Event Handlers (mouse, touch, stylus — prevents mobile double-firing)
+  const handleCanvasPointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    if (!imageMeta || !imageRef.current) return;
     const pt = getCanvasCoordinates(e);
     if (!pt) return;
 
+    const isTouch = e.pointerType === 'touch';
+    const capturePointer = () => {
+      try {
+        e.currentTarget.setPointerCapture(e.pointerId);
+      } catch {
+        // Ignore browsers denying pointer capture
+      }
+    };
+
     // Check Split Slider Dragging
     if (viewMode === 'split') {
-      const canvas = canvasRef.current;
-      if (canvas) {
-        const splitX = canvas.width * splitPosition;
-        if (Math.abs(pt.x - splitX) < 35) {
-          setIsDraggingSplit(true);
-          return;
-        }
+      const splitX = imageMeta.width * splitPosition;
+      const splitHitRadius = (isTouch ? 34 : 24) * uiScale;
+      if (Math.abs(pt.x - splitX) < splitHitRadius) {
+        capturePointer();
+        setIsDraggingSplit(true);
+        return;
       }
     }
 
@@ -796,10 +966,11 @@ export const WallPaintVisualizer: React.FC<WallPaintVisualizerProps> = ({
     if (selectionMode === 'edit_points' && activeWallIndex !== null) {
       const wall = wallSelections[activeWallIndex];
       if (wall && wall.points) {
-        const grabRadius = Math.max(18, (canvasRef.current?.width || 1200) * 0.015);
+        const grabRadius = (isTouch ? 24 : 16) * uiScale;
         for (let i = 0; i < wall.points.length; i++) {
           const v = wall.points[i];
           if (Math.hypot(pt.x - v.x, pt.y - v.y) <= grabRadius) {
+            capturePointer();
             setDraggingVertexIndex(i);
             return;
           }
@@ -809,6 +980,7 @@ export const WallPaintVisualizer: React.FC<WallPaintVisualizerProps> = ({
 
     // Brush Painting Mode
     if (selectionMode === 'brush') {
+      capturePointer();
       setIsPaintingBrush(true);
       setActiveStrokePoints([pt]);
       return;
@@ -816,6 +988,10 @@ export const WallPaintVisualizer: React.FC<WallPaintVisualizerProps> = ({
 
     // Polygon Selection Mode
     if (selectionMode === 'polygon') {
+      if (viewMode === 'before') {
+        setViewMode('after');
+      }
+      setHoverPoint(pt);
       if (!isDrawingPolygon) {
         setIsDrawingPolygon(true);
         setCurrentPolygonPoints([pt]);
@@ -823,7 +999,7 @@ export const WallPaintVisualizer: React.FC<WallPaintVisualizerProps> = ({
         // Auto-close if clicked near starting vertex
         if (currentPolygonPoints.length >= 3) {
           const start = currentPolygonPoints[0];
-          const snapRadius = Math.max(25, (canvasRef.current?.width || 1200) * 0.02);
+          const snapRadius = (isTouch ? 26 : 20) * uiScale;
           if (Math.hypot(pt.x - start.x, pt.y - start.y) < snapRadius) {
             finishPolygonSelection();
             return;
@@ -831,68 +1007,57 @@ export const WallPaintVisualizer: React.FC<WallPaintVisualizerProps> = ({
         }
         // Avoid inserting duplicate points right on top of previous point
         const lastPt = currentPolygonPoints[currentPolygonPoints.length - 1];
-        if (!lastPt || Math.hypot(pt.x - lastPt.x, pt.y - lastPt.y) > 3) {
+        const minPointDist = 3 * uiScale;
+        if (!lastPt || Math.hypot(pt.x - lastPt.x, pt.y - lastPt.y) > minPointDist) {
           setCurrentPolygonPoints((prev) => [...prev, pt]);
         }
       }
       return;
     }
 
-    // Default View/Select: Detect Click on Existing Wall to SELECT (WITHOUT overwriting its paint)
-    const canvas = canvasRef.current;
-    if (canvas) {
-      const ctx = canvas.getContext('2d');
-      if (ctx) {
-        let clickedWallIndex: number | null = null;
+    // Default View/Select: Detect Click on Existing Wall using canonical image-space geometry
+    let clickedWallIndex: number | null = null;
 
-        for (let i = wallSelections.length - 1; i >= 0; i--) {
-          const w = wallSelections[i];
-          if (w.type === 'brush' && w.brushStrokes) {
-            if (isPointInBrushWall(w, pt, canvas.width, canvas.height)) {
-              clickedWallIndex = i;
-              break;
-            }
-          } else if (w.points && w.points.length >= 3) {
-            ctx.beginPath();
-            ctx.moveTo(w.points[0].x, w.points[0].y);
-            for (let p = 1; p < w.points.length; p++) {
-              ctx.lineTo(w.points[p].x, w.points[p].y);
-            }
-            ctx.closePath();
-            if (ctx.isPointInPath(pt.x, pt.y)) {
-              clickedWallIndex = i;
-              break;
-            }
-          }
-          if (clickedWallIndex !== null) break;
+    for (let i = wallSelections.length - 1; i >= 0; i--) {
+      const w = wallSelections[i];
+      if (w.type === 'brush' && w.brushStrokes) {
+        if (isPointInBrushWall(w, pt, imageMeta.width, imageMeta.height)) {
+          clickedWallIndex = i;
+          break;
         }
-
-        if (clickedWallIndex !== null) {
-          setActiveWallIndex(clickedWallIndex);
-          setShowNoWallWarning(false);
-          const w = wallSelections[clickedWallIndex];
-          if (w.finish) setSelectedFinish(w.finish);
-          if (w.opacity !== undefined) setOpacity(normalizeOpacity(w.opacity, opacity));
-          if (w.colorHex) {
-            const matched = colors.find((c) => c.hex.toLowerCase() === w.colorHex?.toLowerCase());
-            if (matched) setSelectedColor(matched);
-          }
-          showStatus(`Selected ${w.name || `Wall #${clickedWallIndex + 1}`}`);
-        } else {
-          setActiveWallIndex(null);
+      } else if (w.points && w.points.length >= 3) {
+        if (isPointInPolygon(pt, w.points)) {
+          clickedWallIndex = i;
+          break;
         }
       }
     }
+
+    if (clickedWallIndex !== null) {
+      setActiveWallIndex(clickedWallIndex);
+      setShowNoWallWarning(false);
+      const w = wallSelections[clickedWallIndex];
+      if (w.finish) setSelectedFinish(w.finish);
+      if (w.opacity !== undefined) setOpacity(normalizeOpacity(w.opacity, opacity));
+      if (w.colorHex) {
+        const matched = colors.find((c) => c.hex.toLowerCase() === w.colorHex?.toLowerCase());
+        if (matched) setSelectedColor(matched);
+      }
+      showStatus(`Selected ${w.name || `Wall #${clickedWallIndex + 1}`}`);
+    } else {
+      setActiveWallIndex(null);
+    }
   };
 
-  const handleCanvasMouseMove = (e: React.MouseEvent<HTMLCanvasElement> | React.TouchEvent<HTMLCanvasElement>) => {
+  const handleCanvasPointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (!imageMeta || !imageRef.current) return;
     const pt = getCanvasCoordinates(e);
     if (!pt) return;
     setHoverPoint(pt);
 
     // Split Slider Dragging
-    if (isDraggingSplit && canvasRef.current) {
-      const newPos = Math.max(0.05, Math.min(0.95, pt.x / canvasRef.current.width));
+    if (isDraggingSplit) {
+      const newPos = Math.max(0.05, Math.min(0.95, pt.x / imageMeta.width));
       setSplitPosition(newPos);
       return;
     }
@@ -917,7 +1082,17 @@ export const WallPaintVisualizer: React.FC<WallPaintVisualizerProps> = ({
     }
   };
 
-  const handleCanvasMouseUp = () => {
+  const handleCanvasPointerUp = (e?: React.PointerEvent<HTMLCanvasElement>) => {
+    if (e) {
+      try {
+        if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+          e.currentTarget.releasePointerCapture(e.pointerId);
+        }
+      } catch {
+        // Ignore
+      }
+    }
+
     if (isDraggingSplit) {
       setIsDraggingSplit(false);
     }
@@ -941,7 +1116,13 @@ export const WallPaintVisualizer: React.FC<WallPaintVisualizerProps> = ({
     }
   };
 
-  // Global Mouse/Touch Release Listener to prevent stuck drag states
+  const handleCanvasPointerLeave = () => {
+    if (!isDraggingSplit && draggingVertexIndex === null && !isPaintingBrush) {
+      setHoverPoint(null);
+    }
+  };
+
+  // Global Pointer Release Listener to prevent stuck drag states
   useEffect(() => {
     const handleGlobalRelease = () => {
       if (isDraggingSplit) {
@@ -967,11 +1148,11 @@ export const WallPaintVisualizer: React.FC<WallPaintVisualizerProps> = ({
       }
     };
 
-    window.addEventListener('mouseup', handleGlobalRelease);
-    window.addEventListener('touchend', handleGlobalRelease);
+    window.addEventListener('pointerup', handleGlobalRelease);
+    window.addEventListener('pointercancel', handleGlobalRelease);
     return () => {
-      window.removeEventListener('mouseup', handleGlobalRelease);
-      window.removeEventListener('touchend', handleGlobalRelease);
+      window.removeEventListener('pointerup', handleGlobalRelease);
+      window.removeEventListener('pointercancel', handleGlobalRelease);
     };
   }, [isDraggingSplit, draggingVertexIndex, isPaintingBrush, brushSize, brushMode, commitToHistory]);
 
@@ -998,7 +1179,11 @@ export const WallPaintVisualizer: React.FC<WallPaintVisualizerProps> = ({
     setActiveWallIndex(updatedWalls.length - 1);
     setCurrentPolygonPoints([]);
     setIsDrawingPolygon(false);
+    setHoverPoint(null);
     setShowNoWallWarning(false);
+    if (viewMode === 'before') {
+      setViewMode('after');
+    }
     commitToHistory(updatedWalls);
     showStatus(`Wall Region ${updatedWalls.length} added! Choose paint color from the right panel.`);
   };
@@ -1181,8 +1366,32 @@ export const WallPaintVisualizer: React.FC<WallPaintVisualizerProps> = ({
   // User selects a color swatch
   const handleSelectColor = (color: Color) => {
     setSelectedColor(color);
+    setCustomHexInput(color.hex.toUpperCase());
+    setCustomRgbInput(color.rgb || formatRgbString(color.hex));
+    setCustomColorError('');
     const finishToUse = color.finishOptions?.length ? color.finishOptions[0] : selectedFinish;
     setSelectedFinish(finishToUse);
+
+    const updatedRecent = visualizerHandoff.pushLocalRecentColor({
+      name: color.name,
+      hex: color.hex,
+      code: color.code,
+      rgb: color.rgb || formatRgbString(color.hex),
+      category: color.category,
+    });
+    setRecentColors(updatedRecent);
+
+    if (currentUser || authStorage.getToken()) {
+      api
+        .addRecentColor({
+          name: color.name,
+          hex: color.hex,
+          code: color.code,
+          rgb: color.rgb || formatRgbString(color.hex),
+          category: color.category,
+        })
+        .catch(() => {});
+    }
 
     if (activeWallIndex !== null && wallSelections[activeWallIndex]) {
       applyColorToWall(activeWallIndex, color.hex, color.name, finishToUse);
@@ -1199,6 +1408,52 @@ export const WallPaintVisualizer: React.FC<WallPaintVisualizerProps> = ({
       setShowNoWallWarning(true);
     }
   };
+
+  const handleApplyCustomColorValue = (rawHex: string, label?: string) => {
+    if (!isValidHex(rawHex)) {
+      setCustomColorError('Enter a valid 3- or 6-digit HEX code (e.g. #547388).');
+      return;
+    }
+    setCustomColorError('');
+    const normalized = normalizeHex(rawHex);
+    const rgbStr = formatRgbString(normalized);
+    setCustomHexInput(normalized);
+    setCustomRgbInput(rgbStr);
+    const matched = colors.find((c) => c.hex.toUpperCase() === normalized);
+    const customObj: Color = matched || {
+      _id: `custom-${normalized}`,
+      name: label || `Custom ${normalized}`,
+      hex: normalized,
+      rgb: rgbStr,
+      category: 'Custom',
+      finishOptions: ['Matte', 'Eggshell', 'Satin', 'Semi-Gloss'],
+    };
+    handleSelectColor(customObj);
+  };
+
+  const handleRgbApply = () => {
+    const parts = customRgbInput.split(/[,\s]+/).filter(Boolean).map(Number);
+    if (parts.length !== 3 || !isValidRgb(parts[0], parts[1], parts[2])) {
+      setCustomColorError('Enter valid RGB values between 0 and 255 (e.g. 84, 115, 136).');
+      return;
+    }
+    handleApplyCustomColorValue(rgbToHex(parts[0], parts[1], parts[2]));
+  };
+
+  const handleRemoveWallpaperFromActiveWall = () => {
+    if (activeWallIndex === null || !wallSelections[activeWallIndex]) return;
+    const fallbackHex = selectedColor?.hex || '#DDD5C8';
+    const fallbackName = selectedColor?.name || 'Morning Linen';
+    applyColorToWall(activeWallIndex, fallbackHex, fallbackName, selectedFinish);
+    setSelectedPattern(null);
+    showStatus(`Removed wallpaper from ${wallSelections[activeWallIndex].name || `Wall #${activeWallIndex + 1}`}.`);
+  };
+
+  const activeHarmonies = useMemo(() => {
+    const baseHex = selectedColor?.hex || customHexInput;
+    if (!isValidHex(baseHex)) return null;
+    return getHarmonies(baseHex);
+  }, [selectedColor, customHexInput]);
 
   // User selects a wallpaper pattern
   const handleSelectPattern = (pat: Pattern) => {
@@ -1470,6 +1725,8 @@ export const WallPaintVisualizer: React.FC<WallPaintVisualizerProps> = ({
       setActiveWallIndex(null);
       setEditingBrushWallIndex(null);
       setCurrentPolygonPoints([]);
+      setIsDrawingPolygon(false);
+      setHoverPoint(null);
       setCurrentBrushStrokes([]);
       setActiveStrokePoints([]);
       const resetHist = [[]];
@@ -1821,22 +2078,28 @@ export const WallPaintVisualizer: React.FC<WallPaintVisualizerProps> = ({
         {/* LEFT / CANVAS WORK AREA */}
         <div className="lg:col-span-8 flex flex-col space-y-3">
           {/* Canvas Viewport Box */}
-          <div className="relative bg-slate-950 rounded-2xl overflow-hidden border border-slate-200 shadow-md min-h-[420px] flex items-center justify-center select-none">
-            {isLoading ? (
-              <div className="text-white text-sm flex items-center gap-2">
-                <span className="w-2 h-2 rounded-full bg-blue-400 animate-ping" />
+          <div
+            ref={canvasViewportRef}
+            className="relative bg-slate-950 rounded-2xl overflow-hidden border border-slate-200 shadow-md min-h-[360px] flex items-center justify-center select-none"
+          >
+            {isLoading || !imageMeta ? (
+              <div className="text-white text-sm flex items-center gap-2 py-24">
+                <Loader2 className="w-4 h-4 animate-spin text-blue-400" />
                 <span>Loading room canvas...</span>
               </div>
             ) : (
               <canvas
                 ref={canvasRef}
-                onMouseDown={handleCanvasMouseDown}
-                onMouseMove={handleCanvasMouseMove}
-                onMouseUp={handleCanvasMouseUp}
-                onTouchStart={handleCanvasMouseDown}
-                onTouchMove={handleCanvasMouseMove}
-                onTouchEnd={handleCanvasMouseUp}
-                className={`max-w-full max-h-[580px] w-auto h-auto block mx-auto touch-none ${
+                onPointerDown={handleCanvasPointerDown}
+                onPointerMove={handleCanvasPointerMove}
+                onPointerUp={handleCanvasPointerUp}
+                onPointerCancel={handleCanvasPointerUp}
+                onPointerLeave={handleCanvasPointerLeave}
+                style={{
+                  width: displaySize.width > 0 ? `${displaySize.width}px` : undefined,
+                  height: displaySize.height > 0 ? `${displaySize.height}px` : undefined,
+                }}
+                className={`block shrink-0 touch-none ${
                   selectionMode === 'brush'
                     ? 'cursor-crosshair'
                     : selectionMode === 'polygon'
@@ -2056,103 +2319,140 @@ export const WallPaintVisualizer: React.FC<WallPaintVisualizerProps> = ({
           </div>
         </div>
 
-        {/* RIGHT SIDEBAR: PALETTES, FINISHES & CONTROLS */}
-        <div className="lg:col-span-4 bg-white border border-slate-200 rounded-2xl p-4 shadow-xs flex flex-col h-full space-y-4">
+        {/* RIGHT SIDEBAR: SMART COLOR PICKER, PALETTES, WALLPAPERS & CONTROLS */}
+        <div className="lg:col-span-4 bg-white border border-[#E6E2DB] rounded-xl p-4 shadow-xs flex flex-col h-full space-y-4">
           {/* Main Navigation Tabs */}
-          <div className="flex border-b border-slate-200 pb-1">
-            <button
-              onClick={() => setActiveTab('colors')}
-              className={`flex-1 py-2 text-xs font-bold uppercase tracking-wider text-center border-b-2 cursor-pointer transition-colors ${
-                activeTab === 'colors'
-                  ? 'border-blue-600 text-blue-600'
-                  : 'border-transparent text-slate-500 hover:text-slate-800'
-              }`}
-            >
-              Paint Colours
-            </button>
-            <button
-              onClick={() => setActiveTab('patterns')}
-              className={`flex-1 py-2 text-xs font-bold uppercase tracking-wider text-center border-b-2 cursor-pointer transition-colors ${
-                activeTab === 'patterns'
-                  ? 'border-blue-600 text-blue-600'
-                  : 'border-transparent text-slate-500 hover:text-slate-800'
-              }`}
-            >
-              Wallpapers
-            </button>
-            <button
-              onClick={() => setActiveTab('tuning')}
-              className={`flex-1 py-2 text-xs font-bold uppercase tracking-wider text-center border-b-2 cursor-pointer transition-colors ${
-                activeTab === 'tuning'
-                  ? 'border-blue-600 text-blue-600'
-                  : 'border-transparent text-slate-500 hover:text-slate-800'
-              }`}
-            >
-              Opacity & Tone
-            </button>
-            <button
-              onClick={() => setActiveTab('walls')}
-              className={`flex-1 py-2 text-xs font-bold uppercase tracking-wider text-center border-b-2 cursor-pointer transition-colors ${
-                activeTab === 'walls'
-                  ? 'border-blue-600 text-blue-600'
-                  : 'border-transparent text-slate-500 hover:text-slate-800'
-              }`}
-            >
-              Walls ({wallSelections.length})
-            </button>
+          <div className="grid grid-cols-5 border-b border-[#E6E2DB]">
+            {([
+              { id: 'colors', label: 'Colors' },
+              { id: 'palettes', label: 'Palettes' },
+              { id: 'patterns', label: 'Wallpaper' },
+              { id: 'tuning', label: 'Tone' },
+              { id: 'walls', label: `Walls (${wallSelections.length})` },
+            ] as const).map((tab) => (
+              <button
+                key={tab.id}
+                onClick={() => setActiveTab(tab.id)}
+                className={`py-2.5 text-[11px] font-semibold text-center border-b-2 cursor-pointer transition-colors whitespace-nowrap ${
+                  activeTab === tab.id
+                    ? 'border-[#1E3A5F] text-[#1E3A5F]'
+                    : 'border-transparent text-[#71717A] hover:text-[#18181B]'
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
           </div>
 
-          {/* TAB 1: PAINT COLOURS */}
+          {/* TAB 1: PAINT COLOURS & SMART PICKER */}
           {activeTab === 'colors' && (
-            <div className="flex flex-col flex-1 space-y-3">
-              {/* Search Bar */}
-              <div className="relative">
-                <Search className="w-3.5 h-3.5 absolute left-3 top-2.5 text-slate-400" />
-                <input
-                  type="text"
-                  placeholder="Search colours, brands, or hex..."
-                  value={colorSearchQuery}
-                  onChange={(e) => setColorSearchQuery(e.target.value)}
-                  className="w-full pl-8 pr-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-hidden focus:border-blue-500 focus:bg-white transition-colors"
-                />
-              </div>
+            <div className="flex flex-col flex-1 space-y-3 overflow-y-auto scrollbar-subtle pr-0.5">
+              {/* Explore Full Library Link */}
+              <button
+                type="button"
+                onClick={() => navigate('explore-colors')}
+                className="w-full flex items-center justify-between px-3 py-2 rounded-md bg-[#F9F8F6] border border-[#E6E2DB] text-xs font-semibold text-[#1E3A5F] hover:border-[#1E3A5F] transition-colors cursor-pointer"
+              >
+                <span className="inline-flex items-center gap-1.5">
+                  <Palette className="w-3.5 h-3.5" />
+                  <span>Browse Full Color Library ({colors.length})</span>
+                </span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </button>
 
-              {/* Category Pills */}
-              <div className="flex flex-wrap gap-1">
-                {categories.map((cat) => (
+              {/* Smart Color Picker + HEX / RGB Input */}
+              <div className="p-3 bg-[#F9F8F6] border border-[#E6E2DB] rounded-lg space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-semibold uppercase tracking-wider text-[#52525B]">
+                    Custom Color Picker
+                  </span>
+                  <span className="text-[10px] font-mono text-[#71717A] tabular-nums">
+                    {isValidHex(customHexInput) ? normalizeHex(customHexInput) : 'INVALID'}
+                  </span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="color"
+                    aria-label="Pick custom wall color"
+                    value={isValidHex(customHexInput) ? normalizeHex(customHexInput) : '#7FA3B8'}
+                    onChange={(e) => {
+                      const nextHex = e.target.value.toUpperCase();
+                      setCustomHexInput(nextHex);
+                      setCustomRgbInput(formatRgbString(nextHex));
+                      setCustomColorError('');
+                    }}
+                    className="w-10 h-9 rounded border border-[#E6E2DB] bg-white cursor-pointer shrink-0 p-0.5"
+                  />
+                  <div className="flex-1 min-w-0">
+                    <div className="flex gap-1.5">
+                      <input
+                        type="text"
+                        value={customHexInput}
+                        onChange={(e) => {
+                          const v = e.target.value;
+                          setCustomHexInput(v);
+                          if (isValidHex(v)) {
+                            setCustomRgbInput(formatRgbString(v));
+                            setCustomColorError('');
+                          }
+                        }}
+                        placeholder="#7FA3B8"
+                        aria-label="HEX color code"
+                        className="w-full px-2 py-1.5 text-xs font-mono bg-white border border-[#E6E2DB] rounded focus:outline-hidden focus:border-[#1E3A5F]"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => handleApplyCustomColorValue(customHexInput)}
+                        className="px-2.5 py-1.5 rounded bg-[#1E3A5F] text-white text-[11px] font-semibold hover:bg-[#152A45] cursor-pointer shrink-0"
+                      >
+                        Apply
+                      </button>
+                    </div>
+                  </div>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <span className="text-[10px] font-semibold text-[#71717A] w-7 shrink-0">RGB</span>
+                  <input
+                    type="text"
+                    value={customRgbInput}
+                    onChange={(e) => setCustomRgbInput(e.target.value)}
+                    placeholder="127, 163, 184"
+                    aria-label="RGB color values"
+                    className="flex-1 px-2 py-1 text-[11px] font-mono bg-white border border-[#E6E2DB] rounded focus:outline-hidden focus:border-[#1E3A5F]"
+                  />
                   <button
-                    key={cat}
-                    onClick={() => setSelectedCategory(cat)}
-                    className={`px-2.5 py-1 rounded-full text-[11px] font-semibold cursor-pointer transition-colors ${
-                      selectedCategory === cat
-                        ? 'bg-slate-900 text-white'
-                        : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                    }`}
+                    type="button"
+                    onClick={handleRgbApply}
+                    className="px-2 py-1 rounded border border-[#E6E2DB] bg-white text-[10px] font-semibold text-[#3F3F46] hover:border-[#18181B] cursor-pointer shrink-0"
                   >
-                    {cat}
+                    Set
                   </button>
-                ))}
+                </div>
+                {customColorError && (
+                  <p className="text-[11px] text-[#991B1B] font-medium">{customColorError}</p>
+                )}
               </div>
 
               {/* Selected Colour Active Spotlight */}
               {selectedColor && (
-                <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl flex items-center justify-between gap-3">
-                  <div className="flex items-center gap-2.5">
+                <div className="p-3 bg-white border border-[#E6E2DB] rounded-lg flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-2.5 min-w-0">
                     <div
-                      className="w-10 h-10 rounded-xl border border-black/10 shadow-xs shrink-0"
+                      className="w-10 h-10 rounded-md border border-black/10 shrink-0"
                       style={{ backgroundColor: selectedColor.hex }}
                     />
                     <div className="overflow-hidden">
-                      <div className="text-xs font-bold text-slate-900 truncate">{selectedColor.name}</div>
-                      <div className="text-[10px] text-slate-500">
-                        {selectedColor.brand || 'Architectural Palette'} &bull; {selectedColor.hex}
+                      <div className="text-xs font-bold text-[#18181B] truncate">{selectedColor.name}</div>
+                      <div className="text-[10px] text-[#71717A] font-mono tabular-nums">
+                        {selectedColor.code ? `${selectedColor.code} · ` : ''}
+                        {selectedColor.hex.toUpperCase()}
                       </div>
                     </div>
                   </div>
 
                   {/* Sheen / Finish Dropdown */}
                   <div className="shrink-0">
-                    <label className="block text-[10px] font-bold text-slate-500 uppercase mb-0.5">
+                    <label className="block text-[10px] font-semibold text-[#71717A] uppercase mb-0.5">
                       Finish
                     </label>
                     <select
@@ -2164,7 +2464,7 @@ export const WallPaintVisualizer: React.FC<WallPaintVisualizerProps> = ({
                           applyColorToWall(activeWallIndex, selectedColor.hex, selectedColor.name, nextFinish);
                         }
                       }}
-                      className="text-xs bg-white border border-slate-300 rounded-lg px-2 py-1 font-medium cursor-pointer"
+                      className="text-xs bg-white border border-[#E6E2DB] rounded px-2 py-1 font-medium cursor-pointer"
                     >
                       {(selectedColor.finishOptions || ['Matte', 'Eggshell', 'Satin', 'Semi-Gloss']).map((f) => (
                         <option key={f} value={f}>
@@ -2183,39 +2483,145 @@ export const WallPaintVisualizer: React.FC<WallPaintVisualizerProps> = ({
                     handleSelectColor(selectedColor);
                   }
                 }}
-                className="w-full py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 shadow-xs transition-colors cursor-pointer"
+                className="w-full py-2.5 bg-[#1E3A5F] hover:bg-[#152A45] text-white rounded-md text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
               >
                 <Paintbrush className="w-3.5 h-3.5" />
                 <span>Apply Colour to Selected Wall</span>
               </button>
 
+              {/* Recently Used Quick Row */}
+              {recentColors.length > 0 && (
+                <div>
+                  <div className="text-[10px] font-semibold uppercase tracking-wider text-[#71717A] mb-1.5">
+                    Recently Used
+                  </div>
+                  <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-subtle">
+                    {recentColors.slice(0, 8).map((rc) => (
+                      <button
+                        key={rc.hex}
+                        type="button"
+                        onClick={() => handleApplyCustomColorValue(rc.hex, rc.name)}
+                        title={`${rc.name} (${rc.hex})`}
+                        className="w-7 h-7 rounded border border-black/15 shrink-0 cursor-pointer hover:scale-110 transition-transform"
+                        style={{ backgroundColor: rc.hex }}
+                      />
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Suggested Coordinating Harmonies */}
+              {activeHarmonies && (
+                <div className="p-2.5 bg-[#F9F8F6] border border-[#E6E2DB] rounded-lg space-y-2">
+                  <div className="text-[10px] font-semibold uppercase tracking-wider text-[#52525B]">
+                    Suggested Coordinating Colors
+                  </div>
+                  <div className="grid grid-cols-3 gap-2">
+                    <div>
+                      <div className="text-[9px] text-[#71717A] mb-1">Complementary</div>
+                      <div className="flex gap-1">
+                        {activeHarmonies.complementary.map((hex) => (
+                          <button
+                            key={`comp-${hex}`}
+                            type="button"
+                            onClick={() => handleApplyCustomColorValue(hex, `Complementary ${hex}`)}
+                            title={`Apply ${hex}`}
+                            className="h-6 flex-1 rounded-sm border border-black/15 cursor-pointer hover:scale-105 transition-transform"
+                            style={{ backgroundColor: hex }}
+                          />
+                        ))}
+                      </div>
+                    </div>
+                    <div>
+                      <div className="text-[9px] text-[#71717A] mb-1">Analogous</div>
+                      <div className="flex gap-1">
+                        {activeHarmonies.analogous.map((hex) => (
+                          <button
+                            key={`ana-${hex}`}
+                            type="button"
+                            onClick={() => handleApplyCustomColorValue(hex, `Analogous ${hex}`)}
+                            title={`Apply ${hex}`}
+                            className="h-6 flex-1 rounded-sm border border-black/15 cursor-pointer hover:scale-105 transition-transform"
+                            style={{ backgroundColor: hex }}
+                          />
+                        ))}
+                      </div>
+                    </div>
+                    <div>
+                      <div className="text-[9px] text-[#71717A] mb-1">Monochrome</div>
+                      <div className="flex gap-1">
+                        {activeHarmonies.monochromatic.slice(0, 2).map((hex) => (
+                          <button
+                            key={`mono-${hex}`}
+                            type="button"
+                            onClick={() => handleApplyCustomColorValue(hex, `Tone ${hex}`)}
+                            title={`Apply ${hex}`}
+                            className="h-6 flex-1 rounded-sm border border-black/15 cursor-pointer hover:scale-105 transition-transform"
+                            style={{ backgroundColor: hex }}
+                          />
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* Search Bar */}
+              <div className="relative">
+                <Search className="w-3.5 h-3.5 absolute left-3 top-2.5 text-[#71717A]" />
+                <input
+                  type="text"
+                  placeholder="Search colours, codes, or hex..."
+                  value={colorSearchQuery}
+                  onChange={(e) => setColorSearchQuery(e.target.value)}
+                  className="w-full pl-8 pr-3 py-1.5 text-xs bg-[#F9F8F6] border border-[#E6E2DB] rounded-md focus:outline-hidden focus:border-[#1E3A5F] focus:bg-white transition-colors"
+                />
+              </div>
+
+              {/* Category Filter Strip */}
+              <div className="flex items-center gap-1 overflow-x-auto pb-1 scrollbar-subtle">
+                {categories.map((cat) => (
+                  <button
+                    key={cat}
+                    onClick={() => setSelectedCategory(cat)}
+                    className={`px-2.5 py-1 rounded text-[11px] font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                      selectedCategory === cat
+                        ? 'bg-[#18181B] text-white font-semibold'
+                        : 'bg-[#F4F2EE] text-[#52525B] hover:bg-[#EAE7E1]'
+                    }`}
+                  >
+                    {cat}
+                  </button>
+                ))}
+              </div>
+
               {/* Colour Swatch Palette Grid */}
               {filteredColors.length === 0 ? (
-                <div className="p-8 text-center border border-dashed border-slate-200 rounded-xl text-xs text-slate-500">
+                <div className="p-8 text-center border border-dashed border-[#E6E2DB] rounded-lg text-xs text-[#71717A]">
                   {selectedCategory === 'Favourites'
                     ? 'No favourite colours saved yet. Click the heart icon on any colour to save it.'
                     : 'No colours match your search or category filter.'}
                 </div>
               ) : (
-                <div className="grid grid-cols-3 sm:grid-cols-4 gap-2 max-h-[290px] overflow-y-auto pr-1">
+                <div className="grid grid-cols-3 sm:grid-cols-4 gap-2 max-h-[260px] overflow-y-auto pr-1 scrollbar-subtle">
                   {filteredColors.map((c) => {
                     const isFav = isColorFavorited(c);
-                    const isChosen = selectedColor?.hex === c.hex;
+                    const isChosen = selectedColor?.hex.toUpperCase() === c.hex.toUpperCase();
                     return (
                       <div
                         key={c._id}
                         onClick={() => handleSelectColor(c)}
-                        className={`relative flex flex-col items-center p-2 rounded-xl border text-center transition-all cursor-pointer group ${
+                        className={`relative flex flex-col p-1.5 rounded-md border text-left transition-all cursor-pointer group ${
                           isChosen
-                            ? 'border-blue-600 bg-blue-50/50 ring-2 ring-blue-400 shadow-xs'
-                            : 'border-slate-200 hover:border-slate-300 bg-white'
+                            ? 'border-[#1E3A5F] bg-[#EEF3F8] ring-1 ring-[#1E3A5F]'
+                            : 'border-[#E6E2DB] hover:border-[#A8A29E] bg-white'
                         }`}
                       >
                         {/* Heart / Favourite Button */}
                         <button
                           onClick={(e) => handleToggleFavoriteColor(c, e)}
-                          className={`absolute top-1 right-1 p-1 rounded-full text-xs transition-colors cursor-pointer ${
-                            isFav ? 'text-red-500' : 'text-slate-300 hover:text-red-400'
+                          className={`absolute top-2 right-2 p-0.5 rounded-full bg-white/80 text-xs transition-colors cursor-pointer ${
+                            isFav ? 'text-[#991B1B]' : 'text-[#A1A1AA] hover:text-[#991B1B]'
                           }`}
                           title={isFav ? 'Remove from favourites' : 'Save to favourites'}
                         >
@@ -2223,13 +2629,15 @@ export const WallPaintVisualizer: React.FC<WallPaintVisualizerProps> = ({
                         </button>
 
                         <div
-                          className="w-8 h-8 rounded-full border border-black/10 shadow-xs mb-1 group-hover:scale-105 transition-transform"
+                          className="w-full h-10 rounded-sm border border-black/10 mb-1.5"
                           style={{ backgroundColor: c.hex }}
                         />
-                        <span className="text-[10px] font-semibold text-slate-800 line-clamp-1 w-full">
+                        <span className="text-[10px] font-semibold text-[#18181B] line-clamp-1 w-full">
                           {c.name}
                         </span>
-                        <span className="text-[9px] text-slate-400">{c.hex}</span>
+                        <span className="text-[9px] font-mono text-[#71717A] tabular-nums">
+                          {c.hex.toUpperCase()}
+                        </span>
                       </div>
                     );
                   })}
@@ -2238,22 +2646,122 @@ export const WallPaintVisualizer: React.FC<WallPaintVisualizerProps> = ({
             </div>
           )}
 
-          {/* TAB 2: WALLPAPERS & PATTERNS */}
+          {/* TAB 2: CURATED PALETTES & MULTI-WALL ASSIGNMENT */}
+          {activeTab === 'palettes' && (
+            <div className="flex flex-col flex-1 space-y-3 overflow-y-auto scrollbar-subtle max-h-[620px] pr-1">
+              <div className="flex items-center justify-between">
+                <p className="text-xs text-[#52525B]">
+                  Click any palette shade to paint the active wall, or target a specific wall for
+                  dual-tone design.
+                </p>
+              </div>
+
+              {(handedOffPalette
+                ? [handedOffPalette, ...CURATED_PALETTES.filter((p) => p.id !== handedOffPalette.id)]
+                : CURATED_PALETTES
+              ).map((palette) => {
+                const isHighlighted = handedOffPalette?.id === palette.id;
+                return (
+                  <div
+                    key={palette.id}
+                    className={`border rounded-lg overflow-hidden ${
+                      isHighlighted ? 'border-[#1E3A5F] bg-[#EEF3F8]/40' : 'border-[#E6E2DB] bg-white'
+                    }`}
+                  >
+                    <div className="px-3 py-2 border-b border-[#E6E2DB] flex items-center justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="text-xs font-semibold text-[#18181B] truncate">
+                          {palette.name}
+                        </div>
+                        <div className="text-[10px] text-[#71717A]">{palette.category}</div>
+                      </div>
+                      {isHighlighted && (
+                        <span className="text-[10px] font-semibold text-[#1E3A5F] shrink-0">
+                          Selected
+                        </span>
+                      )}
+                    </div>
+                    <div className="flex h-12 w-full">
+                      {palette.swatches.map((swatch) => (
+                        <button
+                          key={`${palette.id}-${swatch.code}`}
+                          type="button"
+                          onClick={() => handleApplyCustomColorValue(swatch.hex, swatch.name)}
+                          title={`Paint active wall with ${swatch.name} (${swatch.hex})`}
+                          className="flex-1 cursor-pointer hover:flex-[1.35] transition-all"
+                          style={{ backgroundColor: swatch.hex }}
+                        />
+                      ))}
+                    </div>
+                    {wallSelections.length > 0 && (
+                      <div className="p-2 flex flex-wrap gap-1.5 bg-[#F9F8F6]">
+                        {wallSelections.map((w, idx) => {
+                          const suggested = palette.swatches[idx % palette.swatches.length];
+                          return (
+                            <button
+                              key={`${palette.id}-wall-${w.id}`}
+                              type="button"
+                              onClick={() => {
+                                setActiveWallIndex(idx);
+                                applyColorToWall(idx, suggested.hex, suggested.name, selectedFinish);
+                                showStatus(`Painted ${w.name || `Wall #${idx + 1}`} with "${suggested.name}".`);
+                              }}
+                              className="inline-flex items-center gap-1.5 px-2 py-1 rounded border border-[#E6E2DB] bg-white text-[10px] font-medium text-[#18181B] hover:border-[#1E3A5F] cursor-pointer"
+                            >
+                              <span
+                                className="w-2.5 h-2.5 rounded-sm border border-black/15"
+                                style={{ backgroundColor: suggested.hex }}
+                              />
+                              <span className="truncate max-w-[110px]">
+                                {w.name || `Wall ${idx + 1}`}: {suggested.name}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+
+              <button
+                type="button"
+                onClick={() => navigate('color-palettes')}
+                className="w-full py-2 text-xs font-semibold text-[#1E3A5F] border border-[#E6E2DB] rounded-md hover:border-[#1E3A5F] cursor-pointer"
+              >
+                Open Full Color Palettes Page
+              </button>
+            </div>
+          )}
+
+          {/* TAB 3: WALLPAPERS & PATTERNS */}
           {activeTab === 'patterns' && (
             <div className="flex flex-col flex-1 space-y-3">
-              <div className="text-xs text-slate-500">
+              <div className="text-xs text-[#52525B]">
                 Apply wallpaper textures and designer patterns to your selected wall region:
               </div>
 
+              {/* Explicit Remove Wallpaper Action */}
+              {activeWallIndex !== null && wallSelections[activeWallIndex]?.patternUrl && (
+                <button
+                  type="button"
+                  onClick={handleRemoveWallpaperFromActiveWall}
+                  className="w-full py-2 px-3 rounded-md bg-[#FEF2F2] border border-[#FECACA] text-[#991B1B] text-xs font-semibold hover:bg-[#FEE2E2] flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  <span>Remove Wallpaper from {wallSelections[activeWallIndex].name || `Wall #${activeWallIndex + 1}`}</span>
+                </button>
+              )}
+
               {/* Pattern Search */}
               <div className="relative">
-                <Search className="w-3.5 h-3.5 absolute left-3 top-2.5 text-slate-400" />
+                <Search className="w-3.5 h-3.5 absolute left-3 top-2.5 text-[#71717A]" />
                 <input
                   type="text"
                   placeholder="Search wallpapers or styles..."
                   value={patternSearchQuery}
                   onChange={(e) => setPatternSearchQuery(e.target.value)}
-                  className="w-full pl-8 pr-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-hidden focus:border-blue-500 focus:bg-white transition-colors"
+                  className="w-full pl-8 pr-3 py-1.5 text-xs bg-[#F9F8F6] border border-[#E6E2DB] rounded-md focus:outline-hidden focus:border-[#1E3A5F] focus:bg-white transition-colors"
                 />
               </div>
 
@@ -2263,10 +2771,10 @@ export const WallPaintVisualizer: React.FC<WallPaintVisualizerProps> = ({
                   <button
                     key={tab}
                     onClick={() => setSelectedCategory(tab === 'Favourites' ? 'Favourites' : 'All')}
-                    className={`px-2.5 py-1 rounded-full text-[11px] font-semibold cursor-pointer transition-colors ${
+                    className={`px-2.5 py-1 rounded text-[11px] font-semibold cursor-pointer transition-colors ${
                       (tab === 'Favourites' ? selectedCategory === 'Favourites' : selectedCategory !== 'Favourites')
-                        ? 'bg-slate-900 text-white'
-                        : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                        ? 'bg-[#18181B] text-white'
+                        : 'bg-[#F4F2EE] text-[#52525B] hover:bg-[#EAE7E1]'
                     }`}
                   >
                     {tab}
@@ -2275,13 +2783,13 @@ export const WallPaintVisualizer: React.FC<WallPaintVisualizerProps> = ({
               </div>
 
               {filteredPatterns.length === 0 ? (
-                <div className="p-8 text-center border border-dashed border-slate-200 rounded-xl text-xs text-slate-500">
+                <div className="p-8 text-center border border-dashed border-[#E6E2DB] rounded-lg text-xs text-[#71717A]">
                   {selectedCategory === 'Favourites'
                     ? 'No favourite wallpapers saved yet. Click the heart icon on any pattern to save it.'
                     : 'No wallpaper patterns match your search.'}
                 </div>
               ) : (
-                <div className="grid grid-cols-2 gap-2.5 max-h-[340px] overflow-y-auto pr-1">
+                <div className="grid grid-cols-2 gap-2.5 max-h-[340px] overflow-y-auto pr-1 scrollbar-subtle">
                   {filteredPatterns.map((p) => {
                     const isFav = isPatternFavorited(p);
                     const isChosen = selectedPattern?._id === p._id;
@@ -2289,8 +2797,8 @@ export const WallPaintVisualizer: React.FC<WallPaintVisualizerProps> = ({
                       <div
                         key={p._id}
                         onClick={() => handleSelectPattern(p)}
-                        className={`relative border rounded-xl overflow-hidden cursor-pointer transition-all ${
-                          isChosen ? 'border-blue-600 ring-2 ring-blue-400 shadow-sm' : 'border-slate-200 hover:border-slate-300'
+                        className={`relative border rounded-md overflow-hidden cursor-pointer transition-all ${
+                          isChosen ? 'border-[#1E3A5F] ring-1 ring-[#1E3A5F]' : 'border-[#E6E2DB] hover:border-[#A8A29E]'
                         }`}
                       >
                         <button
@@ -2305,8 +2813,8 @@ export const WallPaintVisualizer: React.FC<WallPaintVisualizerProps> = ({
 
                         <img src={p.imageUrl} alt={p.name} className="w-full h-20 object-cover" />
                         <div className="p-2 bg-white">
-                          <div className="text-xs font-bold text-slate-900 truncate">{p.name}</div>
-                          <div className="text-[10px] text-slate-500 truncate">{p.style}</div>
+                          <div className="text-xs font-semibold text-[#18181B] truncate">{p.name}</div>
+                          <div className="text-[10px] text-[#71717A] truncate">{p.style}</div>
                         </div>
                       </div>
                     );
@@ -2316,10 +2824,10 @@ export const WallPaintVisualizer: React.FC<WallPaintVisualizerProps> = ({
 
               {/* Active Wallpaper Scale Control */}
               {activeWallIndex !== null && wallSelections[activeWallIndex]?.patternUrl && (
-                <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">
-                  <div className="flex justify-between text-xs font-semibold text-slate-700">
+                <div className="p-3 rounded-lg bg-[#F9F8F6] border border-[#E6E2DB] space-y-1.5">
+                  <div className="flex justify-between text-xs font-semibold text-[#3F3F46]">
                     <span>Pattern Scale ({wallSelections[activeWallIndex].name || `Wall #${activeWallIndex + 1}`})</span>
-                    <span className="font-mono">{(wallSelections[activeWallIndex].patternScale || 1).toFixed(1)}x</span>
+                    <span className="font-mono tabular-nums">{(wallSelections[activeWallIndex].patternScale || 1).toFixed(1)}x</span>
                   </div>
                   <input
                     type="range"
@@ -2337,7 +2845,7 @@ export const WallPaintVisualizer: React.FC<WallPaintVisualizerProps> = ({
                     }}
                     onMouseUp={() => commitToHistory(wallSelectionsRef.current)}
                     onTouchEnd={() => commitToHistory(wallSelectionsRef.current)}
-                    className="w-full cursor-pointer"
+                    className="w-full cursor-pointer accent-[#1E3A5F]"
                   />
                 </div>
               )}

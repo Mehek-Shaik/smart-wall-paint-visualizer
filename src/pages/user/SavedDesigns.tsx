@@ -179,22 +179,31 @@ export const SavedDesigns: React.FC<SavedDesignsProps> = ({ navigate }) => {
   });
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Saved Room Designs</h1>
-          <p className="text-sm text-slate-500 mt-1">
-            Browse, rename, resume, duplicate, and export all your customized architectural color concepts
-          </p>
+    <div className="bg-[#F9F8F6] min-h-screen">
+      <section className="bg-white border-b border-[#E6E2DB]">
+        <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-10 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-[0.12em] text-[#71717A]">
+              Project Archive
+            </p>
+            <h1 className="font-display text-3xl sm:text-4xl font-medium text-[#18181B] mt-1 tracking-tight">
+              My Saved Designs
+            </h1>
+            <p className="text-sm text-[#52525B] mt-1.5">
+              Browse, rename, resume, duplicate, and export all your room color visualizations.
+            </p>
+          </div>
+          <button
+            onClick={() => navigate('upload-room')}
+            className="px-4 py-2.5 bg-[#1E3A5F] hover:bg-[#152A45] text-white text-xs font-semibold rounded-md flex items-center gap-2 cursor-pointer w-fit transition-colors"
+          >
+            <Paintbrush className="w-4 h-4" />
+            <span>New Room Project</span>
+          </button>
         </div>
-        <button
-          onClick={() => navigate('upload-room')}
-          className="px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-xl shadow-xs flex items-center gap-2 cursor-pointer w-fit"
-        >
-          <Paintbrush className="w-4 h-4" />
-          <span>New Room Project</span>
-        </button>
-      </div>
+      </section>
+
+      <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-8">
 
       {/* Search Bar */}
       {projects.length > 0 && (
@@ -627,6 +636,7 @@ export const SavedDesigns: React.FC<SavedDesignsProps> = ({ navigate }) => {
           </div>
         </div>
       )}
+      </div>
     </div>
   );
 };

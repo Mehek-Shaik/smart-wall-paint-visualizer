@@ -14,6 +14,9 @@ export class UserService {
       role: user.role,
       favoriteColors: user.favoriteColors || [],
       favoritePatterns: user.favoritePatterns || [],
+      favoritePalettes: user.favoritePalettes || [],
+      savedCollections: user.savedCollections || [],
+      recentColors: user.recentColors || [],
       createdAt: user.createdAt,
       updatedAt: user.updatedAt,
     };
@@ -54,8 +57,11 @@ export class UserService {
       name: updated.name,
       email: updated.email,
       role: updated.role,
-      favoriteColors: updated.favoriteColors,
-      favoritePatterns: updated.favoritePatterns,
+      favoriteColors: updated.favoriteColors || [],
+      favoritePatterns: updated.favoritePatterns || [],
+      favoritePalettes: updated.favoritePalettes || [],
+      savedCollections: updated.savedCollections || [],
+      recentColors: updated.recentColors || [],
       updatedAt: updated.updatedAt,
     };
   }
@@ -100,6 +106,74 @@ export class UserService {
 
     const updated = await userRepository.update(userId, { favoritePatterns: favorites });
     return updated?.favoritePatterns || [];
+  }
+
+  async toggleFavoritePalette(userId: string, paletteId: string) {
+    if (typeof paletteId !== 'string' || !paletteId.trim()) {
+      throw new Error('Invalid palette identifier.');
+    }
+    const cleanId = paletteId.trim().slice(0, 80);
+    const user = await userRepository.findById(userId);
+    if (!user) throw new Error('User not found.');
+
+    const palettes = [...(user.favoritePalettes || [])];
+    const index = palettes.indexOf(cleanId);
+    if (index > -1) {
+      palettes.splice(index, 1);
+    } else {
+      palettes.push(cleanId);
+    }
+    const updated = await userRepository.update(userId, { favoritePalettes: palettes });
+    return updated?.favoritePalettes || [];
+  }
+
+  async toggleSavedCollection(userId: string, collectionId: string) {
+    if (typeof collectionId !== 'string' || !collectionId.trim()) {
+      throw new Error('Invalid collection identifier.');
+    }
+    const cleanId = collectionId.trim().slice(0, 80);
+    const user = await userRepository.findById(userId);
+    if (!user) throw new Error('User not found.');
+
+    const collections = [...(user.savedCollections || [])];
+    const index = collections.indexOf(cleanId);
+    if (index > -1) {
+      collections.splice(index, 1);
+    } else {
+      collections.push(cleanId);
+    }
+    const updated = await userRepository.update(userId, { savedCollections: collections });
+    return updated?.savedCollections || [];
+  }
+
+  async addRecentColor(
+    userId: string,
+    payload: { name?: unknown; hex?: unknown; code?: unknown; rgb?: unknown; category?: unknown }
+  ) {
+    if (typeof payload.hex !== 'string' || !/^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(payload.hex.trim())) {
+      throw new Error('Invalid HEX color code.');
+    }
+    if (typeof payload.name !== 'string' || !payload.name.trim()) {
+      throw new Error('Color name is required.');
+    }
+    const user = await userRepository.findById(userId);
+    if (!user) throw new Error('User not found.');
+
+    const cleanHex = payload.hex.trim().toUpperCase();
+    const entry = {
+      name: payload.name.trim().slice(0, 80),
+      hex: cleanHex,
+      code: typeof payload.code === 'string' ? payload.code.trim().slice(0, 32) : '',
+      rgb: typeof payload.rgb === 'string' ? payload.rgb.trim().slice(0, 32) : '',
+      category: typeof payload.category === 'string' ? payload.category.trim().slice(0, 40) : '',
+      exploredAt: new Date(),
+    };
+
+    const existing = Array.isArray(user.recentColors) ? user.recentColors : [];
+    const filtered = existing.filter((c: any) => (c?.hex || '').toUpperCase() !== cleanHex);
+    const nextRecent = [entry, ...filtered].slice(0, 12);
+    const updated = await userRepository.update(userId, { recentColors: nextRecent });
+    return updated?.recentColors || [];
   }
 
   async getAllUsers() {

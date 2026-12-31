@@ -22,14 +22,20 @@ interface ManageColorsProps {
 
 const AVAILABLE_CATEGORIES = [
   'All',
-  'Neutral',
-  'Blue',
-  'Green',
-  'Grey',
-  'Earth Tone',
-  'Pastel',
-  'Warm Tone',
-  'Cool Tone',
+  'Whites',
+  'Off Whites',
+  'Grays',
+  'Blacks',
+  'Beiges',
+  'Browns',
+  'Reds',
+  'Pinks',
+  'Oranges',
+  'Yellows',
+  'Greens',
+  'Blues',
+  'Purples',
+  'Neutrals',
 ];
 
 const STANDARD_FINISHES = ['Matte', 'Eggshell', 'Satin', 'Semi-Gloss', 'High-Gloss'];

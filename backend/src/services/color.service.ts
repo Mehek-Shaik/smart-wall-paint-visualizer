@@ -76,6 +76,7 @@ export class ColorService {
     }
 
     const payload: Partial<IColor> = {
+      code: typeof data.code === 'string' ? data.code.trim().toUpperCase() : '',
       name,
       hex,
       rgb: typeof data.rgb === 'string' && data.rgb.trim() ? data.rgb.trim() : hexToRgb(hex),
@@ -126,6 +127,9 @@ export class ColorService {
       updates.rgb = data.rgb.trim();
     }
 
+    if (data.code !== undefined && typeof data.code === 'string') {
+      updates.code = data.code.trim().toUpperCase();
+    }
     if (data.brand !== undefined && typeof data.brand === 'string') {
       updates.brand = data.brand.trim() || 'Smart Paint Co.';
     }

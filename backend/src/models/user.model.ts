@@ -1,5 +1,14 @@
 import mongoose, { Document, Schema } from 'mongoose';
 
+export interface IRecentColor {
+  name: string;
+  hex: string;
+  code?: string;
+  rgb?: string;
+  category?: string;
+  exploredAt?: Date;
+}
+
 export interface IUser extends Document {
   _id: any;
   name: string;
@@ -8,6 +17,9 @@ export interface IUser extends Document {
   role: 'USER' | 'ADMIN';
   favoriteColors: string[];
   favoritePatterns: string[];
+  favoritePalettes: string[];
+  savedCollections: string[];
+  recentColors: IRecentColor[];
   createdAt: Date;
   updatedAt: Date;
 }
@@ -20,6 +32,18 @@ export const UserSchema: Schema = new Schema<IUser>(
     role: { type: String, enum: ['USER', 'ADMIN'], default: 'USER' },
     favoriteColors: [{ type: String, default: [] }],
     favoritePatterns: [{ type: String, default: [] }],
+    favoritePalettes: [{ type: String, default: [] }],
+    savedCollections: [{ type: String, default: [] }],
+    recentColors: [
+      {
+        name: { type: String, required: true, trim: true },
+        hex: { type: String, required: true, trim: true },
+        code: { type: String, default: '' },
+        rgb: { type: String, default: '' },
+        category: { type: String, default: '' },
+        exploredAt: { type: Date, default: Date.now },
+      },
+    ],
   },
   {
     timestamps: true,

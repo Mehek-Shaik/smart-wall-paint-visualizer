@@ -6,6 +6,9 @@ import { Footer } from './components/Footer';
 
 // Public pages
 import { LandingPage } from './pages/public/LandingPage';
+import { ExploreColorsPage } from './pages/public/ExploreColorsPage';
+import { ColorPalettesPage } from './pages/public/ColorPalettesPage';
+import { ColorCollectionsPage } from './pages/public/ColorCollectionsPage';
 import { LoginPage } from './pages/public/LoginPage';
 import { RegisterPage } from './pages/public/RegisterPage';
 
@@ -16,6 +19,7 @@ import { WallPaintVisualizer } from './pages/user/WallPaintVisualizer';
 import { SavedDesigns } from './pages/user/SavedDesigns';
 import { ProjectDetails } from './pages/user/ProjectDetails';
 import { ProfilePage } from './pages/user/ProfilePage';
+import { MyFavoritesPage } from './pages/user/MyFavoritesPage';
 
 // Admin pages
 import { AdminLogin } from './pages/admin/AdminLogin';
@@ -38,13 +42,13 @@ export default function App() {
   }, []);
 
   const navigate = (route: string, param?: string) => {
-    // Route protection checks
     const protectedUserRoutes = [
       'dashboard',
       'upload-room',
       'visualizer',
       'saved-designs',
       'project-details',
+      'favorites',
       'profile',
     ];
 
@@ -92,8 +96,13 @@ export default function App() {
     setCurrentUser(user);
   };
 
+  const handleUserUpdated = (user: User) => {
+    setCurrentUser(user);
+    authStorage.setUser(user);
+  };
+
   return (
-    <div className="min-h-screen flex flex-col bg-slate-50 text-slate-900 font-sans">
+    <div className="min-h-screen flex flex-col bg-[#F9F8F6] text-[#18181B] font-sans">
       <Navbar
         currentUser={currentUser}
         currentRoute={currentRoute}
@@ -102,8 +111,33 @@ export default function App() {
       />
 
       <main className="flex-1">
-        {/* PUBLIC */}
+        {/* PUBLIC DISCOVERY */}
         {currentRoute === 'landing' && <LandingPage navigate={navigate} />}
+        {currentRoute === 'explore-colors' && (
+          <ExploreColorsPage
+            initialFamily={routeParam}
+            currentUser={currentUser}
+            onUserUpdated={handleUserUpdated}
+            navigate={navigate}
+          />
+        )}
+        {currentRoute === 'color-palettes' && (
+          <ColorPalettesPage
+            currentUser={currentUser}
+            onUserUpdated={handleUserUpdated}
+            navigate={navigate}
+          />
+        )}
+        {currentRoute === 'color-collections' && (
+          <ColorCollectionsPage
+            initialCollectionId={routeParam}
+            currentUser={currentUser}
+            onUserUpdated={handleUserUpdated}
+            navigate={navigate}
+          />
+        )}
+
+        {/* AUTH */}
         {currentRoute === 'login' && (
           <LoginPage navigate={navigate} onLoginSuccess={handleLoginSuccess} />
         )}
@@ -119,7 +153,8 @@ export default function App() {
         {currentRoute === 'visualizer' && (
           <WallPaintVisualizer
             projectId={routeParam}
-            onUserUpdated={setCurrentUser}
+            currentUser={currentUser}
+            onUserUpdated={handleUserUpdated}
             navigate={navigate}
           />
         )}
@@ -127,10 +162,17 @@ export default function App() {
         {currentRoute === 'project-details' && routeParam && (
           <ProjectDetails projectId={routeParam} navigate={navigate} />
         )}
+        {currentRoute === 'favorites' && currentUser && (
+          <MyFavoritesPage
+            currentUser={currentUser}
+            onUserUpdated={handleUserUpdated}
+            navigate={navigate}
+          />
+        )}
         {currentRoute === 'profile' && currentUser && (
           <ProfilePage
             currentUser={currentUser}
-            onUserUpdated={setCurrentUser}
+            onUserUpdated={handleUserUpdated}
             navigate={navigate}
           />
         )}

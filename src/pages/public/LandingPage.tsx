@@ -1,238 +1,438 @@
-import React, { useState, useEffect } from 'react';
-import { Color, Pattern } from '../../types';
+import React, { useEffect, useState } from 'react';
+import { Color } from '../../types';
 import { api } from '../../services/api';
-import { Paintbrush, CheckCircle2, ArrowRight, Layers, Image as ImageIcon, Palette } from 'lucide-react';
+import { ROOM_IMAGES } from '../../data/roomImages';
+import { CURATED_COLLECTIONS, CURATED_PALETTES } from '../../data/palettesAndCollections';
+import { COLOR_FAMILIES, FAMILY_SWATCH_PREVIEW } from '../../utils/colorMath';
+import { visualizerHandoff } from '../../utils/visualizerHandoff';
+import { ArrowRight, Paintbrush, SwatchBook, Layers } from 'lucide-react';
 
 interface LandingPageProps {
-  navigate: (route: string) => void;
+  navigate: (route: string, param?: string) => void;
 }
 
 export const LandingPage: React.FC<LandingPageProps> = ({ navigate }) => {
-  const [colors, setColors] = useState<Color[]>([]);
-  const [patterns, setPatterns] = useState<Pattern[]>([]);
-  const [selectedHex, setSelectedHex] = useState('#2B6CB0');
-  const [selectedName, setSelectedName] = useState('Ocean Breeze Blue');
-  const [selectedSheen, setSelectedSheen] = useState('Eggshell');
+  const [popularShades, setPopularShades] = useState<Color[]>([]);
 
   useEffect(() => {
-    api.getColors().then((c) => setColors(c.slice(0, 8))).catch(() => setColors([]));
-    api.getPatterns().then((p) => setPatterns(p.slice(0, 4))).catch(() => setPatterns([]));
+    let active = true;
+    api
+      .getColors()
+      .then((list) => {
+        if (!active || !Array.isArray(list)) return;
+        const preferredNames = [
+          'Pure Gallery White',
+          'Warm Beige',
+          'Sage Green',
+          'Ocean Breeze Blue',
+          'Terracotta',
+          'Dusty Rose',
+          'Charcoal Slate',
+          'Olive Canopy',
+          'Coastal Slate',
+          'Soft Ivory',
+          'Morning Linen',
+          'Heritage Brick',
+        ];
+        const picked: Color[] = [];
+        for (const name of preferredNames) {
+          const found = list.find((c) => c.name === name);
+          if (found) picked.push(found);
+        }
+        const remaining = list.filter((c) => !picked.some((p) => p._id === c._id));
+        setPopularShades([...picked, ...remaining].slice(0, 12));
+      })
+      .catch(() => {
+        // Silently keep empty popular shades if API unavailable on initial load
+      });
+    return () => {
+      active = false;
+    };
   }, []);
 
+  const handleUseShade = (shade: Color) => {
+    visualizerHandoff.setPendingColor({
+      id: shade._id,
+      name: shade.name,
+      hex: shade.hex,
+      rgb: shade.rgb,
+      code: shade.code,
+      family: shade.category,
+    });
+    navigate('visualizer');
+  };
+
+  const featuredCollections = CURATED_COLLECTIONS.slice(0, 4);
+  const trendingPalettes = CURATED_PALETTES.slice(0, 3);
+
   return (
-    <div className="pb-16">
-      {/* Hero Section */}
-      <section className="relative overflow-hidden bg-gradient-to-b from-slate-100/80 via-white to-slate-50 pt-12 pb-20 px-4 sm:px-6 lg:px-8 border-b border-slate-200/60">
-        <div className="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
-          <div className="lg:col-span-6 space-y-6">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-50 border border-blue-200 text-blue-700 text-xs font-semibold">
-              <Paintbrush className="w-3.5 h-3.5" />
-              <span>Smart Wall Paint Visualizer</span>
-            </div>
+    <div className="bg-[#F9F8F6] text-[#18181B]">
+      {/* 1. Editorial Hero Section */}
+      <section className="relative w-full min-h-[540px] lg:min-h-[600px] flex items-end overflow-hidden bg-[#27272A]">
+        <img
+          src={ROOM_IMAGES.heroLivingRoom}
+          alt="Sunlit architectural living room with warm greige painted walls"
+          className="absolute inset-0 w-full h-full object-cover object-center"
+        />
+        <div className="absolute inset-0 bg-gradient-to-t from-[#18181B]/75 via-[#18181B]/30 to-[#18181B]/10" />
 
-            <h1 className="text-4xl sm:text-5xl font-extrabold text-slate-900 tracking-tight leading-tight font-serif">
-              Visualize Your Walls Before You Paint
-            </h1>
-
-            <p className="text-lg text-slate-600 leading-relaxed">
-              Upload photographs of your actual living room, bedroom, or interior space. Tap any wall surface and instantly preview authentic designer paint pigments, architectural sheens, and textured wallpaper with realistic lighting blending.
+        <div className="relative z-10 w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-14 lg:py-20">
+          <div className="max-w-2xl">
+            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#F4F2EE]/90 mb-4">
+              Smart Wall Paint Visualizer
             </p>
-
-            <div className="flex flex-wrap items-center gap-4 pt-2">
+            <h1 className="font-display text-4xl sm:text-5xl lg:text-[62px] font-medium text-white leading-[1.05] tracking-[-0.02em]">
+              Find Your Perfect Color
+            </h1>
+            <p className="mt-5 text-base sm:text-lg text-white/90 leading-relaxed max-w-xl font-normal">
+              Browse curated architectural paint shades, build coordinated room palettes, and
+              preview colours accurately on your own walls before you lift a brush.
+            </p>
+            <div className="mt-8 flex flex-wrap items-center gap-3.5">
               <button
-                onClick={() => navigate('register')}
-                className="px-6 py-3.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold shadow-lg shadow-blue-500/25 flex items-center gap-2 cursor-pointer transition-all hover:-translate-y-0.5"
+                onClick={() => navigate('explore-colors')}
+                className="inline-flex items-center gap-2 px-6 py-3.5 rounded-md bg-white text-[#18181B] text-sm font-semibold hover:bg-[#F4F2EE] transition-colors cursor-pointer"
               >
-                <span>Start Visualizing Free</span>
+                <span>Explore Colors</span>
                 <ArrowRight className="w-4 h-4" />
               </button>
               <button
-                onClick={() => navigate('login')}
-                className="px-6 py-3.5 rounded-xl bg-white border border-slate-300 text-slate-700 font-semibold hover:bg-slate-50 cursor-pointer transition-all"
+                onClick={() => navigate('visualizer')}
+                className="inline-flex items-center gap-2 px-6 py-3.5 rounded-md bg-[#1E3A5F] text-white text-sm font-semibold hover:bg-[#152A45] border border-white/15 transition-colors cursor-pointer"
               >
-                Sign In to Saved Projects
+                <Paintbrush className="w-4 h-4" />
+                <span>Visualize Your Room</span>
               </button>
             </div>
+          </div>
+        </div>
+      </section>
 
-            <div className="pt-6 border-t border-slate-200 grid grid-cols-3 gap-6">
-              <div>
-                <div className="text-2xl font-black text-slate-900">100%</div>
-                <div className="text-xs text-slate-500 font-medium mt-0.5">Accurate HEX & RGB</div>
+      {/* 2. Browse by 14 Color Families */}
+      <section className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-16 lg:py-20">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-[0.1em] text-[#71717A]">
+              Colour Families
+            </p>
+            <h2 className="font-display text-2xl sm:text-3xl font-medium text-[#18181B] mt-1 tracking-tight">
+              Browse by Shade Family
+            </h2>
+          </div>
+          <button
+            onClick={() => navigate('explore-colors')}
+            className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#1E3A5F] hover:text-[#152A45] transition-colors cursor-pointer self-start sm:self-auto"
+          >
+            <span>View all 112+ shades</span>
+            <ArrowRight className="w-4 h-4" />
+          </button>
+        </div>
+
+        <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-7 gap-3">
+          {COLOR_FAMILIES.map((family) => (
+            <button
+              key={family}
+              onClick={() => navigate('explore-colors', family)}
+              className="group text-left bg-white border border-[#E6E2DB] rounded-md overflow-hidden hover:border-[#1E3A5F] transition-colors cursor-pointer"
+            >
+              <div
+                className="h-16 w-full transition-transform duration-300 group-hover:scale-[1.03]"
+                style={{ backgroundColor: FAMILY_SWATCH_PREVIEW[family] }}
+              />
+              <div className="px-3 py-2.5 text-xs font-semibold text-[#18181B] truncate">
+                {family}
               </div>
-              <div>
-                <div className="text-2xl font-black text-slate-900">4+</div>
-                <div className="text-xs text-slate-500 font-medium mt-0.5">Finish Sheens</div>
-              </div>
-              <div>
-                <div className="text-2xl font-black text-slate-900">Instant</div>
-                <div className="text-xs text-slate-500 font-medium mt-0.5">HTML5 Canvas Engine</div>
-              </div>
+            </button>
+          ))}
+        </div>
+      </section>
+
+      {/* 3. Featured Color Collections */}
+      <section className="bg-white border-y border-[#E6E2DB] py-16 lg:py-20">
+        <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-10">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-[0.1em] text-[#71717A]">
+                Curated Edits
+              </p>
+              <h2 className="font-display text-2xl sm:text-3xl font-medium text-[#18181B] mt-1 tracking-tight">
+                Featured Color Collections
+              </h2>
             </div>
+            <button
+              onClick={() => navigate('color-collections')}
+              className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#1E3A5F] hover:text-[#152A45] transition-colors cursor-pointer self-start sm:self-auto"
+            >
+              <span>Explore all 8 collections</span>
+              <ArrowRight className="w-4 h-4" />
+            </button>
           </div>
 
-          {/* Interactive Live Canvas Hero Mockup */}
-          <div className="lg:col-span-6">
-            <div className="bg-white rounded-2xl border border-slate-200 shadow-xl overflow-hidden">
-              <div className="p-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
-                <span className="text-xs font-bold text-slate-700 uppercase tracking-wider">
-                  Sample Catalogue Preview
-                </span>
-                <div
-                  className="px-2.5 py-1 rounded-full text-white text-xs font-semibold shadow-xs flex items-center gap-1.5"
-                  style={{ backgroundColor: selectedHex }}
-                >
-                  <span className="w-2 h-2 rounded-full bg-white/80"></span>
-                  <span>{selectedName} ({selectedSheen})</span>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+            {featuredCollections.map((collection) => (
+              <button
+                key={collection.id}
+                onClick={() => navigate('color-collections', collection.id)}
+                className="group text-left flex flex-col cursor-pointer"
+              >
+                <div className="aspect-[4/3] w-full overflow-hidden rounded-md bg-[#EAE7E1]">
+                  <img
+                    src={collection.bannerImage}
+                    alt={collection.title}
+                    loading="lazy"
+                    className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+                  />
                 </div>
-              </div>
-
-              <div className="relative h-72 sm:h-80 w-full overflow-hidden bg-slate-900">
-                <img
-                  src="https://images.unsplash.com/photo-1600210492486-724fe5c67fb0?w=1200&auto=format&fit=crop&q=80"
-                  alt="Interior Room Preview"
-                  className="w-full h-full object-cover"
-                />
-                {/* Simulated Wall Tint Layer */}
-                <div
-                  className="absolute inset-0 pointer-events-none transition-colors duration-300"
-                  style={{
-                    backgroundColor: selectedHex,
-                    opacity: 0.45,
-                    mixBlendMode: 'multiply',
-                  }}
-                />
-              </div>
-
-              {/* Swatch Picker Bar */}
-              <div className="p-4 bg-white border-t border-slate-200">
-                <div className="text-xs font-semibold text-slate-500 mb-2">Test Architectural Palettes:</div>
-                <div className="flex items-center gap-2 overflow-x-auto pb-1">
-                  {colors.map((c) => (
-                    <button
-                      key={c._id}
-                      onClick={() => {
-                        setSelectedHex(c.hex);
-                        setSelectedName(c.name);
-                        if (c.finishOptions?.length) setSelectedSheen(c.finishOptions[0]);
-                      }}
-                      title={c.name}
-                      style={{ backgroundColor: c.hex }}
-                      className={`w-8 h-8 rounded-full border-2 cursor-pointer transition-all hover:scale-110 shrink-0 ${
-                        selectedHex === c.hex
-                          ? 'border-blue-600 ring-2 ring-blue-400 scale-110'
-                          : 'border-white shadow-xs'
-                      }`}
+                <div className="flex h-2.5 w-full mt-2.5 rounded-sm overflow-hidden">
+                  {collection.swatches.map((swatch) => (
+                    <div
+                      key={swatch.code}
+                      className="flex-1"
+                      style={{ backgroundColor: swatch.hex }}
                     />
                   ))}
                 </div>
+                <div className="mt-3">
+                  <div className="text-[11px] font-medium text-[#71717A] uppercase tracking-[0.08em]">
+                    {collection.roomType}
+                  </div>
+                  <h3 className="text-base font-semibold text-[#18181B] mt-0.5 group-hover:text-[#1E3A5F] transition-colors">
+                    {collection.title}
+                  </h3>
+                  <p className="text-xs text-[#52525B] mt-1 line-clamp-2 leading-relaxed">
+                    {collection.subtitle}
+                  </p>
+                </div>
+              </button>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* 4. Popular Paint Shades */}
+      <section className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-16 lg:py-20">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-10">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-[0.1em] text-[#71717A]">
+              Designer Favorites
+            </p>
+            <h2 className="font-display text-2xl sm:text-3xl font-medium text-[#18181B] mt-1 tracking-tight">
+              Popular Paint Shades
+            </h2>
+          </div>
+          <button
+            onClick={() => navigate('explore-colors')}
+            className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#1E3A5F] hover:text-[#152A45] transition-colors cursor-pointer self-start sm:self-auto"
+          >
+            <span>Browse full swatch library</span>
+            <ArrowRight className="w-4 h-4" />
+          </button>
+        </div>
+
+        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4">
+          {popularShades.map((shade) => (
+            <button
+              key={shade._id}
+              onClick={() => handleUseShade(shade)}
+              className="group bg-white border border-[#E6E2DB] rounded-md overflow-hidden text-left hover:border-[#1E3A5F] transition-all cursor-pointer flex flex-col"
+            >
+              <div
+                className="aspect-[4/3] w-full transition-transform duration-300 group-hover:scale-[1.03]"
+                style={{ backgroundColor: shade.hex }}
+              />
+              <div className="p-3 bg-white flex-1 flex flex-col justify-between">
+                <div>
+                  <div className="text-sm font-semibold text-[#18181B] truncate">{shade.name}</div>
+                  <div className="text-[11px] text-[#71717A] tabular-nums mt-0.5 font-mono">
+                    {shade.code ? `${shade.code} · ` : ''}
+                    {shade.hex.toUpperCase()}
+                  </div>
+                </div>
+                <div className="mt-2 text-[11px] font-medium text-[#1E3A5F] opacity-0 group-hover:opacity-100 transition-opacity inline-flex items-center gap-1">
+                  <span>Visualize</span>
+                  <ArrowRight className="w-3 h-3" />
+                </div>
               </div>
-            </div>
-          </div>
+            </button>
+          ))}
         </div>
       </section>
 
-      {/* Feature Value Grid */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-20">
-        <div className="text-center max-w-3xl mx-auto mb-14">
-          <h2 className="text-3xl font-bold text-slate-900 font-serif">
-            Architectural Precision for Designers & Homeowners
-          </h2>
-          <p className="text-slate-600 mt-2">
-            Built with a React and TypeScript frontend, Express REST backend, Mongoose/MongoDB persistence, and HTML5 Canvas wall masking.
-          </p>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8">
-          <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs hover:shadow-md transition-shadow">
-            <div className="w-12 h-12 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center font-bold text-lg mb-4">
-              <ImageIcon className="w-6 h-6" />
-            </div>
-            <h3 className="font-bold text-slate-900 text-lg mb-2">Room Photo Upload</h3>
-            <p className="text-sm text-slate-600 leading-relaxed">
-              Upload custom JPG, JPEG, and PNG room photos with automatic MIME checks and file size limits up to 10MB.
-            </p>
-          </div>
-
-          <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs hover:shadow-md transition-shadow">
-            <div className="w-12 h-12 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center font-bold text-lg mb-4">
-              <Layers className="w-6 h-6" />
-            </div>
-            <h3 className="font-bold text-slate-900 text-lg mb-2">HTML5 Canvas Polygon Engine</h3>
-            <p className="text-sm text-slate-600 leading-relaxed">
-              Define wall boundary vertices, click to fill wall zones, and calibrate opacity and multiply lighting blend modes.
-            </p>
-          </div>
-
-          <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs hover:shadow-md transition-shadow">
-            <div className="w-12 h-12 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center font-bold text-lg mb-4">
-              <Palette className="w-6 h-6" />
-            </div>
-            <h3 className="font-bold text-slate-900 text-lg mb-2">Finishes & Wallpapers</h3>
-            <p className="text-sm text-slate-600 leading-relaxed">
-              Matte, Eggshell, Satin, and Semi-Gloss sheens plus geometric, floral, and brick wallpaper textures.
-            </p>
-          </div>
-
-          <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs hover:shadow-md transition-shadow">
-            <div className="w-12 h-12 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center font-bold text-lg mb-4">
-              <CheckCircle2 className="w-6 h-6" />
-            </div>
-            <h3 className="font-bold text-slate-900 text-lg mb-2">MongoDB Persistence</h3>
-            <p className="text-sm text-slate-600 leading-relaxed">
-              Save wall coordinates, color layers, and brightness configurations securely into MongoDB via Express REST endpoints.
-            </p>
-          </div>
-        </div>
-      </section>
-
-      {/* Sample Wallpaper & Texture Catalogue Section */}
-      {patterns.length > 0 && (
-        <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-16">
-          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
+      {/* 5. Trending Color Combinations (Palettes) */}
+      <section className="bg-white border-y border-[#E6E2DB] py-16 lg:py-20">
+        <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-10">
             <div>
-              <span className="text-xs font-bold uppercase tracking-wider text-blue-600">
-                Sample Catalogue Data
-              </span>
-              <h2 className="text-2xl sm:text-3xl font-bold text-slate-900 font-serif mt-1">
-                Featured Wallpaper &amp; Texture Library
-              </h2>
-              <p className="text-sm text-slate-600 mt-1">
-                Seeded demo textures you can apply inside the studio after signing in.
+              <p className="text-xs font-semibold uppercase tracking-[0.1em] text-[#71717A]">
+                Coordinated Palettes
               </p>
+              <h2 className="font-display text-2xl sm:text-3xl font-medium text-[#18181B] mt-1 tracking-tight">
+                Trending Color Combinations
+              </h2>
             </div>
             <button
-              onClick={() => navigate('visualizer')}
-              className="self-start sm:self-auto px-4 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 flex items-center gap-1.5 cursor-pointer transition-colors"
+              onClick={() => navigate('color-palettes')}
+              className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#1E3A5F] hover:text-[#152A45] transition-colors cursor-pointer self-start sm:self-auto"
             >
-              <span>Open Studio</span>
-              <ArrowRight className="w-3.5 h-3.5" />
+              <span>View all 10 palettes</span>
+              <ArrowRight className="w-4 h-4" />
             </button>
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-            {patterns.map((pat) => (
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            {trendingPalettes.map((palette) => (
               <div
-                key={pat._id}
-                className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs hover:shadow-md transition-shadow"
+                key={palette.id}
+                className="border border-[#E6E2DB] rounded-md overflow-hidden bg-[#F9F8F6] flex flex-col"
               >
-                <div className="h-36 bg-slate-100 overflow-hidden">
-                  <img
-                    src={pat.imageUrl}
-                    alt={pat.name}
-                    className="w-full h-full object-cover"
-                    loading="lazy"
-                  />
+                <div className="flex h-36 w-full">
+                  {palette.swatches.map((swatch) => (
+                    <div
+                      key={swatch.code}
+                      className="flex-1 relative group"
+                      style={{ backgroundColor: swatch.hex }}
+                      title={`${swatch.name} (${swatch.hex})`}
+                    />
+                  ))}
                 </div>
-                <div className="p-4">
-                  <div className="font-bold text-sm text-slate-900 truncate">{pat.name}</div>
-                  <div className="text-xs text-slate-500 mt-0.5">
-                    {pat.style} &bull; {pat.category}
+                <div className="p-5 flex-1 flex flex-col justify-between bg-white">
+                  <div>
+                    <div className="text-[11px] font-medium uppercase tracking-[0.08em] text-[#71717A]">
+                      {palette.category} &middot; {palette.swatches.length} Shades
+                    </div>
+                    <h3 className="text-lg font-semibold text-[#18181B] mt-1">{palette.name}</h3>
+                    <p className="text-sm text-[#52525B] mt-1.5 leading-relaxed">
+                      {palette.description}
+                    </p>
+                  </div>
+                  <div className="mt-5 pt-4 border-t border-[#E6E2DB] flex items-center justify-between">
+                    <button
+                      onClick={() => navigate('color-palettes')}
+                      className="text-xs font-semibold text-[#52525B] hover:text-[#18181B] transition-colors cursor-pointer"
+                    >
+                      View Palette
+                    </button>
+                    <button
+                      onClick={() => {
+                        visualizerHandoff.setPendingPalette(palette);
+                        navigate('visualizer');
+                      }}
+                      className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#1E3A5F] hover:text-[#152A45] transition-colors cursor-pointer"
+                    >
+                      <span>Apply to Room</span>
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </button>
                   </div>
                 </div>
               </div>
             ))}
           </div>
-        </section>
-      )}
+        </div>
+      </section>
+
+      {/* 6. Inspirational Room Designs */}
+      <section className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-16 lg:py-24">
+        <div className="text-center max-w-2xl mx-auto mb-12">
+          <p className="text-xs font-semibold uppercase tracking-[0.1em] text-[#71717A]">
+            Room Inspiration
+          </p>
+          <h2 className="font-display text-3xl sm:text-4xl font-medium text-[#18181B] mt-1.5 tracking-tight">
+            See Every Hue in Context
+          </h2>
+          <p className="text-sm sm:text-base text-[#52525B] mt-3 leading-relaxed">
+            Upload your own room photo, mask individual walls with Polygon or Brush precision, test
+            dual-tone pairings and wallpapers, and compare Before &amp; After side by side.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-6">
+          <div className="md:col-span-7 relative rounded-md overflow-hidden aspect-[4/3] bg-[#EAE7E1] group">
+            <img
+              src={ROOM_IMAGES.kitchen}
+              alt="Kitchen with muted sage green cabinetry and warm alabaster walls"
+              loading="lazy"
+              className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
+            />
+            <div className="absolute inset-x-0 bottom-0 p-6 bg-gradient-to-t from-[#18181B]/75 to-transparent text-white">
+              <div className="text-[11px] uppercase tracking-[0.1em] text-white/80">
+                Kitchen &middot; Nature Inspired Greens
+              </div>
+              <div className="text-xl font-medium font-display mt-0.5">
+                Sage Green &amp; Warm Chalk
+              </div>
+            </div>
+          </div>
+
+          <div className="md:col-span-5 flex flex-col gap-6">
+            <div className="relative rounded-md overflow-hidden flex-1 min-h-[200px] bg-[#EAE7E1] group">
+              <img
+                src={ROOM_IMAGES.bedroom}
+                alt="Serene bedroom painted in coastal slate blue"
+                loading="lazy"
+                className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
+              />
+              <div className="absolute inset-x-0 bottom-0 p-5 bg-gradient-to-t from-[#18181B]/75 to-transparent text-white">
+                <div className="text-[11px] uppercase tracking-[0.1em] text-white/80">
+                  Bedroom &middot; Coastal Blues
+                </div>
+                <div className="text-lg font-medium font-display mt-0.5">
+                  Harbor Mist &amp; Slate
+                </div>
+              </div>
+            </div>
+            <div className="relative rounded-md overflow-hidden flex-1 min-h-[200px] bg-[#EAE7E1] group">
+              <img
+                src={ROOM_IMAGES.dining}
+                alt="Dining room with warm clay taupe walls"
+                loading="lazy"
+                className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
+              />
+              <div className="absolute inset-x-0 bottom-0 p-5 bg-gradient-to-t from-[#18181B]/75 to-transparent text-white">
+                <div className="text-[11px] uppercase tracking-[0.1em] text-white/80">
+                  Dining Room &middot; Warm Earth Tones
+                </div>
+                <div className="text-lg font-medium font-display mt-0.5">
+                  Clay Taupe &amp; Timber
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Concise 3-step studio overview */}
+        <div className="mt-16 pt-12 border-t border-[#E6E2DB] grid grid-cols-1 md:grid-cols-3 gap-8">
+          <div className="flex gap-4">
+            <SwatchBook className="w-5 h-5 text-[#1E3A5F] shrink-0 mt-0.5" />
+            <div>
+              <h3 className="text-sm font-semibold text-[#18181B]">1. Discover &amp; Save Shades</h3>
+              <p className="text-sm text-[#52525B] mt-1 leading-relaxed">
+                Search across 14 paint families, inspect coordinating harmonies, and save favorites
+                or complete palettes to your account.
+              </p>
+            </div>
+          </div>
+          <div className="flex gap-4">
+            <Layers className="w-5 h-5 text-[#1E3A5F] shrink-0 mt-0.5" />
+            <div>
+              <h3 className="text-sm font-semibold text-[#18181B]">2. Mask Walls Precisely</h3>
+              <p className="text-sm text-[#52525B] mt-1 leading-relaxed">
+                Upload your room photo and trace individual surfaces using Polygon points or freehand
+                Brush and Eraser tools.
+              </p>
+            </div>
+          </div>
+          <div className="flex gap-4">
+            <Paintbrush className="w-5 h-5 text-[#1E3A5F] shrink-0 mt-0.5" />
+            <div>
+              <h3 className="text-sm font-semibold text-[#18181B]">3. Compare &amp; Export</h3>
+              <p className="text-sm text-[#52525B] mt-1 leading-relaxed">
+                Test dual-tone walls, wallpaper patterns, and opacity with real-time Before/After
+                sliders, then save or export high-resolution PNGs.
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
     </div>
   );
 };

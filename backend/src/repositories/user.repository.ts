@@ -45,6 +45,9 @@ export class UserRepository {
       role: userData.role || 'USER',
       favoriteColors: userData.favoriteColors || [],
       favoritePatterns: userData.favoritePatterns || [],
+      favoritePalettes: userData.favoritePalettes || [],
+      savedCollections: userData.savedCollections || [],
+      recentColors: userData.recentColors || [],
       createdAt: now,
       updatedAt: now,
     };

@@ -2,6 +2,7 @@ import mongoose, { Document, Schema } from 'mongoose';
 
 export interface IColor extends Document {
   _id: any;
+  code?: string;
   name: string;
   hex: string;
   rgb: string;
@@ -17,6 +18,7 @@ export interface IColor extends Document {
 
 export const ColorSchema: Schema = new Schema<IColor>(
   {
+    code: { type: String, default: '', trim: true },
     name: { type: String, required: true, trim: true },
     hex: {
       type: String,

@@ -60,6 +60,49 @@ export class UserController {
       next(err);
     }
   }
+
+  async toggleFavoritePalette(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      const userId = req.user!.userId;
+      const { id } = req.params;
+      const favoritePalettes = await userService.toggleFavoritePalette(userId, id);
+      res.status(200).json({
+        success: true,
+        message: 'Favorite palettes updated.',
+        data: { favoritePalettes },
+      });
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  async toggleSavedCollection(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      const userId = req.user!.userId;
+      const { id } = req.params;
+      const savedCollections = await userService.toggleSavedCollection(userId, id);
+      res.status(200).json({
+        success: true,
+        message: 'Saved collections updated.',
+        data: { savedCollections },
+      });
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  async addRecentColor(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      const userId = req.user!.userId;
+      const recentColors = await userService.addRecentColor(userId, req.body || {});
+      res.status(200).json({
+        success: true,
+        data: { recentColors },
+      });
+    } catch (err) {
+      next(err);
+    }
+  }
 }
 
 export const userController = new UserController();

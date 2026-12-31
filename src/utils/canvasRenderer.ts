@@ -1,4 +1,102 @@
-import { AppliedColor, AppliedPattern, Pattern, Project, WallSelection } from '../types';
+import { AppliedColor, AppliedPattern, Pattern, Project, WallPoint, WallSelection } from '../types';
+
+/**
+ * Pure ray-casting point-in-polygon test in canonical image coordinates.
+ * Independent of canvas DPR, backing store scale, or active 2D context transform.
+ */
+export function isPointInPolygon(pt: WallPoint, points: WallPoint[]): boolean {
+  if (!points || points.length < 3) return false;
+  let inside = false;
+  for (let i = 0, j = points.length - 1; i < points.length; j = i++) {
+    const xi = points[i].x;
+    const yi = points[i].y;
+    const xj = points[j].x;
+    const yj = points[j].y;
+
+    const intersect =
+      yi > pt.y !== yj > pt.y &&
+      pt.x < ((xj - xi) * (pt.y - yi)) / (yj - yi || 1e-12) + xi;
+    if (intersect) inside = !inside;
+  }
+  return inside;
+}
+
+/**
+ * Computes exact uniform fitted CSS dimensions for a canvas inside a container,
+ * guaranteeing displayed aspect ratio === natural image aspect ratio on all screens.
+ */
+export function computeFittedCanvasSize(
+  containerWidth: number,
+  maxContainerHeight: number,
+  imageWidth: number,
+  imageHeight: number
+): { width: number; height: number } {
+  if (
+    !Number.isFinite(containerWidth) ||
+    !Number.isFinite(maxContainerHeight) ||
+    !Number.isFinite(imageWidth) ||
+    !Number.isFinite(imageHeight) ||
+    containerWidth <= 0 ||
+    maxContainerHeight <= 0 ||
+    imageWidth <= 0 ||
+    imageHeight <= 0
+  ) {
+    return { width: 0, height: 0 };
+  }
+  const scale = Math.min(containerWidth / imageWidth, maxContainerHeight / imageHeight);
+  return {
+    width: Math.max(1, Math.round(imageWidth * scale * 100) / 100),
+    height: Math.max(1, Math.round(imageHeight * scale * 100) / 100),
+  };
+}
+
+/**
+ * Maps browser clientX/clientY coordinates directly into canonical original image space
+ * [0, imageWidth] x [0, imageHeight], accounting for CSS scaling, transforms,
+ * container scroll offsets, borders, and padding.
+ */
+export function clientToImageCoords(
+  clientX: number,
+  clientY: number,
+  canvas: HTMLCanvasElement,
+  imageWidth: number,
+  imageHeight: number
+): WallPoint | null {
+  if (!canvas || imageWidth <= 0 || imageHeight <= 0) return null;
+  const rect = canvas.getBoundingClientRect();
+  if (rect.width <= 0 || rect.height <= 0) return null;
+
+  const style = window.getComputedStyle(canvas);
+  const borderLeft = parseFloat(style.borderLeftWidth) || 0;
+  const borderRight = parseFloat(style.borderRightWidth) || 0;
+  const borderTop = parseFloat(style.borderTopWidth) || 0;
+  const borderBottom = parseFloat(style.borderBottomWidth) || 0;
+  const padLeft = parseFloat(style.paddingLeft) || 0;
+  const padRight = parseFloat(style.paddingRight) || 0;
+  const padTop = parseFloat(style.paddingTop) || 0;
+  const padBottom = parseFloat(style.paddingBottom) || 0;
+
+  // Account for any CSS transform scaling applied to the canvas or its ancestors
+  const layoutWidth = canvas.offsetWidth || rect.width;
+  const layoutHeight = canvas.offsetHeight || rect.height;
+  const cssScaleX = layoutWidth > 0 ? rect.width / layoutWidth : 1;
+  const cssScaleY = layoutHeight > 0 ? rect.height / layoutHeight : 1;
+
+  const insetLeft = (borderLeft + padLeft) * cssScaleX;
+  const insetTop = (borderTop + padTop) * cssScaleY;
+  const contentWidth = rect.width - (borderLeft + borderRight + padLeft + padRight) * cssScaleX;
+  const contentHeight = rect.height - (borderTop + borderBottom + padTop + padBottom) * cssScaleY;
+
+  if (contentWidth <= 0 || contentHeight <= 0) return null;
+
+  const x = ((clientX - (rect.left + insetLeft)) / contentWidth) * imageWidth;
+  const y = ((clientY - (rect.top + insetTop)) / contentHeight) * imageHeight;
+
+  return {
+    x: Math.max(0, Math.min(imageWidth, x)),
+    y: Math.max(0, Math.min(imageHeight, y)),
+  };
+}
 
 /**
  * Normalizes opacity stored as either a decimal (0.0–1.0) or percentage (1–100) into 0.05–1.0.
@@ -124,6 +222,7 @@ export function drawBrushMask(
 
 /**
  * Renders all wall selections strictly inside their polygon clips or brush offscreen masks.
+ * All coordinates are interpreted in the canonical original image space [0, width] x [0, height].
  */
 export function renderWallsToContext(
   targetCtx: CanvasRenderingContext2D,
@@ -137,9 +236,19 @@ export function renderWallsToContext(
     showOutlines?: boolean;
     activeWallIndex?: number | null;
     editVertices?: boolean;
+    /** Ratio of image pixels to rendered CSS pixels (imageWidth / displayWidth) for crisp handles. */
+    displayScale?: number;
   }
 ) {
-  const { defaultOpacity, blendMode, patternCache, showOutlines = false, activeWallIndex = null, editVertices = false } = options;
+  const {
+    defaultOpacity,
+    blendMode,
+    patternCache,
+    showOutlines = false,
+    activeWallIndex = null,
+    editVertices = false,
+    displayScale = Math.max(1, width / 900),
+  } = options;
 
   wallSelections.forEach((wall, idx) => {
     const wallOpacity = normalizeOpacity(wall.opacity, defaultOpacity);
@@ -207,22 +316,22 @@ export function renderWallsToContext(
         const patPattern = createScaledPattern(targetCtx, patImg, wall.patternScale || 1);
         if (patPattern) {
           targetCtx.fillStyle = patPattern;
-          targetCtx.fill();
+          targetCtx.fillRect(0, 0, width, height);
         }
       } else if (wall.colorHex) {
         targetCtx.fillStyle = wall.colorHex;
-        targetCtx.fill();
+        targetCtx.fillRect(0, 0, width, height);
 
         if (wall.finish === 'Semi-Gloss' || wall.finish === 'Satin') {
           targetCtx.globalCompositeOperation = 'overlay';
           targetCtx.globalAlpha = 0.16;
           targetCtx.fillStyle = '#FFFFFF';
-          targetCtx.fill();
+          targetCtx.fillRect(0, 0, width, height);
         } else if (wall.finish === 'Matte') {
           targetCtx.globalCompositeOperation = 'soft-light';
           targetCtx.globalAlpha = 0.12;
           targetCtx.fillStyle = '#0F172A';
-          targetCtx.fill();
+          targetCtx.fillRect(0, 0, width, height);
         }
       }
       targetCtx.restore();
@@ -236,18 +345,18 @@ export function renderWallsToContext(
         }
         targetCtx.closePath();
         targetCtx.strokeStyle = '#2563EB';
-        targetCtx.lineWidth = Math.max(2, width * 0.0022);
-        targetCtx.setLineDash([6, 4]);
+        targetCtx.lineWidth = Math.max(1.5, 2 * displayScale);
+        targetCtx.setLineDash([6 * displayScale, 4 * displayScale]);
         targetCtx.stroke();
 
         if (editVertices) {
           wall.points.forEach((pt, ptIdx) => {
             targetCtx.fillStyle = ptIdx === 0 ? '#10B981' : '#2563EB';
             targetCtx.strokeStyle = '#FFFFFF';
-            targetCtx.lineWidth = 2;
+            targetCtx.lineWidth = Math.max(1.5, 2 * displayScale);
             targetCtx.setLineDash([]);
             targetCtx.beginPath();
-            targetCtx.arc(pt.x, pt.y, Math.max(6, width * 0.006), 0, Math.PI * 2);
+            targetCtx.arc(pt.x, pt.y, Math.max(4, 6.5 * displayScale), 0, Math.PI * 2);
             targetCtx.fill();
             targetCtx.stroke();
           });

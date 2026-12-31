@@ -47,14 +47,14 @@ export const RegisterPage: React.FC<RegisterPageProps> = ({ navigate, onLoginSuc
   };
 
   return (
-    <div className="min-h-[calc(100vh-160px)] flex items-center justify-center p-4 sm:p-6 bg-slate-50">
-      <div className="w-full max-w-md bg-white border border-slate-200 rounded-2xl p-8 shadow-sm">
+    <div className="min-h-[calc(100vh-160px)] flex items-center justify-center p-4 sm:p-6 bg-[#F9F8F6]">
+      <div className="w-full max-w-md bg-white border border-[#E6E2DB] rounded-lg p-8 shadow-xs">
         <div className="text-center mb-6">
-          <div className="w-12 h-12 rounded-xl bg-blue-50 text-blue-600 inline-flex items-center justify-center mb-3">
+          <div className="w-12 h-12 rounded-md bg-[#EEF3F8] text-[#1E3A5F] inline-flex items-center justify-center mb-3">
             <UserPlus className="w-6 h-6" />
           </div>
-          <h2 className="text-2xl font-bold text-slate-900 tracking-tight">Create an Account</h2>
-          <p className="text-sm text-slate-500 mt-1">Create your Smart Wall Paint Visualizer account</p>
+          <h2 className="font-display text-2xl font-medium text-[#18181B] tracking-tight">Create an Account</h2>
+          <p className="text-sm text-[#52525B] mt-1">Create your Smart Wall Paint Visualizer account</p>
         </div>
 
         {errorMessage && (

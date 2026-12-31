@@ -25,6 +25,7 @@ export class ColorRepository {
         const regex = { $regex: escapeRegex(search), $options: 'i' };
         filter.$or = [
           { name: regex },
+          { code: regex },
           { hex: regex },
           { brand: regex },
           { category: regex },
@@ -43,6 +44,7 @@ export class ColorRepository {
       list = list.filter(
         c =>
           c.name.toLowerCase().includes(q) ||
+          (c.code && c.code.toLowerCase().includes(q)) ||
           c.hex.toLowerCase().includes(q) ||
           (c.brand && c.brand.toLowerCase().includes(q)) ||
           (c.category && c.category.toLowerCase().includes(q)) ||
@@ -89,6 +91,7 @@ export class ColorRepository {
     const now = new Date();
     const created: any = {
       _id: id,
+      code: colorData.code || '',
       name: colorData.name || 'Untitled Color',
       hex: colorData.hex || '#FFFFFF',
       rgb: colorData.rgb || '255, 255, 255',
